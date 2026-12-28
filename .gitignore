@@ -42,6 +42,7 @@
 *.log
 *.bak
 *.pdf
+!/docs/guide/WOLF-CTI-Lab-Slides-JA.pdf
 *.zip
 *.tar*
 *.tmp

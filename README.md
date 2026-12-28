@@ -8,9 +8,13 @@ WOLF CTI Lab は、公開された脅威情報を Diamond Model で整理し、�
 
 **[スクリーンショット付き操作ガイド](docs/guide/README.md)**　／　[初回公開の103ファイルと用途](docs/guide/FILES.md)
 
+[解説スライド（PDF・25枚）](docs/guide/WOLF-CTI-Lab-Slides-JA.pdf) · [発表者ノート](docs/guide/SLIDES.md) · [検索できる全機能マニュアル（HTML）](docs/guide/README.md#materials)
+
+資料は2026年12月28日の開発版で作成しました。記事から経路の候補を抽出する **Paths** は資料公開時点では開発版の機能です。
+
 [自動処理とレビュー](packages/diamond/AUTOMATION.md) · [推論エンジン](packages/diamond/README.md) · [Raspberry Pi と VPS](deploy/README.md) · [セキュリティ](SECURITY.md) · [Apache-2.0](LICENSE)
 
-1つの DB が1チームに対応し、認証された全員が全ケースを閲覧できます。研究データやローカル専用の画像はリポジトリに含まれていません。開発に参加する場合は最初に [Git の公開前チェック](SECURITY.md) を確認してください。
+1つの DB が1チームに対応し、認証された全員が全ケースを閲覧できます。研究用 DB、収集した記事の全文、ロゴやキャラクターの元画像は同梱していません。開発に参加する場合は最初に [Git の公開前チェック](SECURITY.md) を確認してください。
 
 ## Windows x64 で試す
 

@@ -14,6 +14,7 @@ node tools/test-guard.cjs
 上の2つの値は公開名と GitHub のメール設定に表示された noreply アドレスに置き換える。[コミット用アドレスの設定](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)も参照。アプリの GitHub OAuth とは別の設定。個人メールや実名を公開名として入力しない。
 
 - `.gitignore` は SQLite、WAL、バックアップ、個別設定、収集物、生成画面、一般の画像、実行ファイルや配布物を除外する。`docs/guide/images/` の演習画面だけは、ファイル名と承認済みの SHA-256 の両方を Git フックで照合する。更新時は架空データだけの独立した環境で撮影し、画像を目視確認してから対応するハッシュを更新する。公開用サンプルは架空データだけにする。管理画面から出力したファイルをサンプルに上書きしない。
+- 配布資料は `docs/guide/` のスライド PDF と全機能マニュアル HTML の2ファイルに限り、6,000,000 バイトまで許可する。ファイル名と全体の SHA-256 が登録値に一致する必要がある。更新前に全ページ、埋め込み画像、出典、リンク、メタデータを確認し、記事本文やアカウント情報を含めない。過去のコミットを検査できるように、確認済みのハッシュは `tools/git-guard.cjs` の `downloads` に追記する。
 - `git diff --cached` で内容を目視し、`node tools/git-guard.cjs staged` でコミット前に確認する。許可したパス、UTF-8、バイナリのハッシュ、既知の鍵形式、メールアドレス、未承認の接続先などを検査する。新しいファイルや公開 API を加えるときは許可リストの変更もレビューする。
 - 作成者・コミッター・注釈付きタグの作成者には GitHub の noreply 形式を要求する。Git のフックがコミットメッセージと push 対象の参照名・過去の全スナップショットも調べる。最新の版から機密情報を削除しただけでは通さない。完全な clone を使い、初回コミット後に `node tools/git-guard.cjs history` で全ローカル参照を確認する。
 - フックはローカルの設定で、無効化や一部の Git クライアントによる迂回が可能。未知の鍵、断片、難読化した値、機微な研究内容、公開名の特定までは保証しない。リモート URL に資格情報を書かない。GitHub の個人メールを公開する push のブロックと [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) も有効にする。CI は送信後の検査であり、漏えいの予防にはローカル側の検査が必要。

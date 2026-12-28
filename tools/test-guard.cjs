@@ -46,12 +46,17 @@ try{
  git(['commit','-m','Trailer '+fake],{ok:false})
  git(['commit','-m','Identity'],{ok:false,opts:{GIT_AUTHOR_EMAIL:fake}})
  fs.mkdirSync(path.join(dir,'docs','guide','images'),{recursive:true})
- for(const name of ['.env','wolf.db','archive.zip','snapshot.html','docs/guide/images/home.png','docs/guide/images/custom.png']){
+ for(const name of ['.env','wolf.db','archive.zip','snapshot.html','docs/guide/images/home.png','docs/guide/images/custom.png',
+  'docs/guide/WOLF-CTI-Lab-Slides-JA.pdf','docs/guide/WOLF-CTI-Lab-Features-JA.html','docs/guide/other.pdf','docs/guide/other.html']){
   write(name,'sensitive')
   git(['add','-f',name])
   check('index',{ok:false})
   git(['rm','--cached','--quiet',name])
  }
+ write('docs/guide/SLIDES.md','a'.repeat(2000001))
+ git(['add','docs/guide/SLIDES.md'])
+ check('index',{ok:false})
+ git(['rm','--cached','--quiet','docs/guide/SLIDES.md'])
  const old=git(['commit-tree',dirty,'-p',base,'-m','Old snapshot'])
  const fixed=git(['commit-tree',clean,'-p',old,'-m','Clean snapshot'])
  const stale=git(['commit-tree',clean,'-p',base,'-m','Identity'],{opts:{GIT_COMMITTER_EMAIL:fake}})

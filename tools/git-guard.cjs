@@ -29,8 +29,13 @@ const binary=new Map([
  ['packages/wolf-graph/wolf.wasm','fef1e0ff1ab6ecaf9d8cfb82e603709b1fd56010ddc8f0e43a359c684e086a67'],
  ['docs/mock-src/type/WOLF-Brush.woff2','fb3870c6af65c6c6243cf4db04fa747cb544997b9326e99f429881a612a4e5c6']
 ])
+// Keep reviewed versions for history checks. Only these two complete files may exceed 2 MB.
+const downloads=new Map([
+ ['docs/guide/WOLF-CTI-Lab-Slides-JA.pdf',new Set(['7aa56a3fd8f063f36fea66b9a9691a039c98aef80f7f83c8ff19d4c37433c04c'])],
+ ['docs/guide/WOLF-CTI-Lab-Features-JA.html',new Set(['aeb248b46fc29e7ffabcc018bcf45b89f955081beb0842083bb03d2effc36056'])]
+])
 const paths=[
- /^docs\/guide\/(?:README|FILES)\.md$/,
+ /^docs\/guide\/(?:README|FILES|SLIDES)\.md$/,
  /^(?:[a-z][\w-]*\.go|go\.(?:mod|sum)|README\.md|SECURITY\.md|LICENSE|(?:test-local|start|stop)\.ps1|\.gitignore|\.gitattributes)$/,
  /^\.githooks\/(?:pre-commit|pre-merge-commit|pre-applypatch|commit-msg|pre-push)$/,
  /^(?:\.github\/workflows\/verify\.yml|tools\/(?:git-guard|test-guard)\.cjs|cmd\/wolf\/[a-z][\w-]*\.go)$/,
@@ -78,7 +83,7 @@ function tree(rev){
   const m=row.match(/^100(?:644|755) (?:blob )?([a-f0-9]{40,64})(?: 0)?\t([^\r\n\t]+)$/)
   if(!m)stop('Unmerged file, symlink or submodule.')
   const [,oid,name]=m
-  if(!paths.some(r=>r.test(name))&&!binary.has(name))stop('File outside the public source allowlist. Review git status.')
+  if(!paths.some(r=>r.test(name))&&!binary.has(name)&&!downloads.has(name))stop('File outside the public source allowlist. Review git status.')
   if(/(?:^|[-_.\/])(?:credentials?|private|secrets?|tokens?|backup|apikey|password)(?:[-_.\/]|$)/i.test(name))stop('Private filename.')
   const key=oid+'/'+name
   if(objects.has(key))continue
@@ -89,13 +94,20 @@ function tree(rev){
  let pos=0
  for(const [oid,name] of list){
   const end=buf.indexOf(10,pos),[hash,kind,len]=buf.subarray(pos,end).toString().split(' ')
-  if(end<0||hash!==oid||kind!=='blob'||!Number.isSafeInteger(+len)||+len>2000000)stop('Invalid or oversized public file.')
+  const reviewed=downloads.get(name)
+  if(end<0||hash!==oid||kind!=='blob'||!Number.isSafeInteger(+len)||+len>(reviewed?6000000:2000000))stop('Invalid or oversized public file.')
   const b=buf.subarray(end+1,end+1+Number(len));pos=end+2+Number(len)
+  if(reviewed){
+   if(!reviewed.has(crypto.createHash('sha256').update(b).digest('hex')))stop('Unreviewed guide download.')
+   if(name.endsWith('.pdf'))continue
+  }
   if(binary.has(name)){
    if(crypto.createHash('sha256').update(b).digest('hex')!==binary.get(name))stop('Unreviewed binary.')
   }else{
    if(b.includes(0)||!require('node:buffer').isUtf8(b))stop('Unreviewed binary or encoding.')
-   inspect(b.toString(),name)
+   const content=b.toString()
+   // Embedded screenshots were verified with the entire download above.
+   inspect(reviewed?content.replace(/src="data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*"/g,''):content,name)
   }
  }
 }
