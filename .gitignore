@@ -18,6 +18,7 @@
 !/deploy/
 !/docs/
 /docs/*
+!/docs/guide/
 !/docs/mock-src/
 /docs/mock-src/*
 !/docs/mock-src/*.css
@@ -45,6 +46,7 @@
 *.tar*
 *.tmp
 *.png
+!/docs/guide/images/*.png
 *.jpg
 *.jsonl
 *.ndjson

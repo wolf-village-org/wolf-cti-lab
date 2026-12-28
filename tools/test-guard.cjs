@@ -45,7 +45,8 @@ try{
  git(['add','README.md'])
  git(['commit','-m','Trailer '+fake],{ok:false})
  git(['commit','-m','Identity'],{ok:false,opts:{GIT_AUTHOR_EMAIL:fake}})
- for(const name of ['.env','wolf.db','archive.zip','snapshot.html']){
+ fs.mkdirSync(path.join(dir,'docs','guide','images'),{recursive:true})
+ for(const name of ['.env','wolf.db','archive.zip','snapshot.html','docs/guide/images/home.png','docs/guide/images/custom.png']){
   write(name,'sensitive')
   git(['add','-f',name])
   check('index',{ok:false})

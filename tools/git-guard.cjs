@@ -9,10 +9,28 @@ const git=(args,input)=>{
 }
 function stop(msg){console.error('WOLF publication blocked. '+msg);process.exit(1)}
 const binary=new Map([
+ // Only these reviewed captures from the isolated training database may be published.
+ ['docs/guide/images/snapshots.png','6bb5075f6ca14d96d26ccc0209d22328057229c06f2a3f06ed9f827e4ca1cb6f'],
+ ['docs/guide/images/compare.png','7fc27dcc64b7de85d9a6af2311fbafd58540a8b72f5cf38447de9312389fdccc'],
+ ['docs/guide/images/diamond.png','5c3f8e04706a3bda0374cb1771971805c21b55dc5322407949c00f0de903de9e'],
+ ['docs/guide/images/edit.png','17e369ec2662906400c2d5f39e9e71c8e514ff632ffef4fdf932d3679ad5b807'],
+ ['docs/guide/images/enable.png','9dd8c0b55dca1c4c4be096eb9ac31c35770f0c5bff88b48e6a6c084536a1fd88'],
+ ['docs/guide/images/enrich.png','0fee1cc7c041e1eb495e1834dd77663fba986b747c531aa068c385d19f516d6a'],
+ ['docs/guide/images/feeds.png','76d2dd888d19beafa809cf3425459c44812ad965d8fea1aefd78a38c892da34b'],
+ ['docs/guide/images/graph.png','b0835dafa8c5a497affa2a72d1f1bb960fd36cfb225007e272380d4862f157bd'],
+ ['docs/guide/images/home.png','7449451600262f971257ca62ab4b0b5c0b2b6286a2e6d2e7d1a681b9f3399d5a'],
+ ['docs/guide/images/import.png','0f5cc1898f25701507a0185de6454c35e0f4d497193447ccf6e35081d2d0b945'],
+ ['docs/guide/images/inferred.png','b8114252ddf038abe9d2dffae53602e7e7a36f6015cd42b2a55ed7cfef532152'],
+ ['docs/guide/images/open.png','1fe7363b306d270be1128496102c30a4bd5e04840239ce5196730d4a686ee224'],
+ ['docs/guide/images/queue.png','4e809171218161aaa9da6ef4c49f44f9d350ba15ce1db3f84fa3b2f84a74d285'],
+ ['docs/guide/images/registered.png','5e928a75fe6d45220a994db53ea3ca4fb8fb175099de77644f8dc6ba06bcd406'],
+ ['docs/guide/images/report.png','5f7bc5059bb3d2bb335e6556c360a447618ab33151dfb04291b16c7a96ca5217'],
+ ['docs/guide/images/yes.png','be0de2216da5895a208b7a69372ba25f251df7f437f8f8ba7ac8edd48b9c6a09'],
  ['packages/wolf-graph/wolf.wasm','fef1e0ff1ab6ecaf9d8cfb82e603709b1fd56010ddc8f0e43a359c684e086a67'],
  ['docs/mock-src/type/WOLF-Brush.woff2','fb3870c6af65c6c6243cf4db04fa747cb544997b9326e99f429881a612a4e5c6']
 ])
 const paths=[
+ /^docs\/guide\/(?:README|FILES)\.md$/,
  /^(?:[a-z][\w-]*\.go|go\.(?:mod|sum)|README\.md|SECURITY\.md|LICENSE|(?:test-local|start|stop)\.ps1|\.gitignore|\.gitattributes)$/,
  /^\.githooks\/(?:pre-commit|pre-merge-commit|pre-applypatch|commit-msg|pre-push)$/,
  /^(?:\.github\/workflows\/verify\.yml|tools\/(?:git-guard|test-guard)\.cjs|cmd\/wolf\/[a-z][\w-]*\.go)$/,

@@ -6,6 +6,8 @@ WOLF CTI Lab は、公開された脅威情報を Diamond Model で整理し、�
 - 外部の AI サービスを使わずに4頂点の候補を抽出します。条件を満たす記事を下書きにし、人の判断を要する候補を Review Queue に送ります。
 - 観測のみの判定と、根拠付きの推定を含めた判定を比較できます。最初は架空の演習ケースだけで試せます。
 
+**[スクリーンショット付き操作ガイド](docs/guide/README.md)**　／　[初回公開の103ファイルと用途](docs/guide/FILES.md)
+
 [自動処理とレビュー](packages/diamond/AUTOMATION.md) · [推論エンジン](packages/diamond/README.md) · [Raspberry Pi と VPS](deploy/README.md) · [セキュリティ](SECURITY.md) · [Apache-2.0](LICENSE)
 
 1つの DB が1チームに対応し、認証された全員が全ケースを閲覧できます。研究データやローカル専用の画像はリポジトリに含まれていません。開発に参加する場合は最初に [Git の公開前チェック](SECURITY.md) を確認してください。
