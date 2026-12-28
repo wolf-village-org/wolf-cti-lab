@@ -1,0 +1,32 @@
+<div class="ix" v-if="m.tab==='feeds'&&intel">
+ <div role="alert" class="admin-notice error" v-if="intel.error">{{intel.error}}</div>
+ <section class="card">
+  <div class="cardtop"><div><h2>Collectors</h2><small>定期収集は配信元ごとに設定できます。記事の自動判定は Review Queue で切り替えます。</small></div>
+   <button class="btn" @click="go('inbox',active)"><i-c n="Inbox"/>Intel Inbox</button></div>
+  <div v-if="!intel.feeds" class="pad">データを読み込んでいます…</div>
+  <template v-else v-for="f in intel.feeds.Feeds" :key="f.ID">
+   <div class="ix-feed">
+    <div class="ix-name"><i-c :n="f.ID==='attack'?'Network':f.ID==='epss'?'ChartNoAxesCombined':f.ID==='kev'?'ShieldAlert':'Rss'" :s="20"/>
+     <div><b>{{f.Name}}</b><small>{{({attack:'STIX 2.1 · Groups, techniques & software',kev:'JSON · Known exploited vulnerabilities',google:'RSS · Threat research',jpcert:'RSS · 注意喚起・Weekly Report',epss:'CSV · ケースと記事内の CVE'})[f.ID]}}</small></div></div>
+    <div><b>{{f.Count.toLocaleString()}} records</b><small>{{m.size(f.Bytes)}} · 旧版を含む本文</small></div>
+    <div><span class="ix-tag" :class="{green:f.Enabled}">{{f.Enabled?'Every '+f.Minutes+' min':'Manual'}}</span>
+     <small v-if="f.Enabled">{{f.Due*1000>Date.now()?'Next '+new Date(f.Due*1000).toLocaleString():'次の巡回で実行'}}</small></div>
+    <div class="ix-tools"><button class="btn" @click="intel.edit(f)" :aria-label="'Schedule '+f.Name"><i-c n="CalendarClock"/>Schedule</button>
+     <button class="btn" @click="intel.control(f,false)" :disabled="intel.collecting" :aria-label="'Run '+f.Name"><i-c n="Play" :s="14"/>Run now</button></div>
+   </div>
+   <form v-if="intel.editing?.ID===f.ID" class="ix-schedule ix-tools" @submit.prevent="intel.control(intel.editing,true)">
+    <label><input type="checkbox" v-model="intel.editing.Enabled"> 定期収集を有効にする</label>
+    <label>Interval (min) <input type="number" min="60" max="43200" required v-model.number="intel.editing.Minutes"></label>
+    <span>有効化すると次の巡回から開始します。</span><button type="button" class="btn" @click="intel.editing=null">Cancel</button><button class="btn primary">Save schedule</button>
+   </form>
+  </template>
+ </section>
+ <section class="card" v-if="intel.feeds"><div class="cardtop"><h2>Job monitor</h2><small>{{intel.collecting?'Collecting…':'Last 30 runs'}}</small></div>
+ <div class="tablewrap" v-if="intel.feeds.Jobs.length"><table><thead><tr><th>Source</th><th>Started · UTC</th><th>Status</th><th>Processed</th><th>New</th><th>Run by</th></tr></thead>
+ <tbody><template v-for="j in intel.feeds.Jobs" :key="j.ID">
+ <tr><td>{{intel.sourceNames[j.Source]}}</td><td>{{j.Started}}</td><td><span class="ix-tag" :class="{green:j.Status==='done'}">{{j.Status}}</span></td><td>{{j.Seen}}</td><td>{{j.Added}}</td><td>{{j.Actor}}</td></tr>
+ <tr v-if="j.Message"><td colspan="6" :class="j.Status==='done'?'':'ix-error'">{{j.Message}}</td></tr>
+ </template></tbody></table></div>
+ <p class="pad" v-else>まずは JPCERT/CC の Run now で受信できます。取得結果は Intel Inbox に届きます。</p>
+ </section>
+</div>

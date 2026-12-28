@@ -1,0 +1,29 @@
+<section v-if="page==='activity'" class="card history">
+<div class="cardtop flexwrap"><label class="find"><i-c n="Search"/><input v-model="q" placeholder="Filter activity…"></label><span class="caption">{{logs.length}} {{logs.length===1?'entry':'entries'}}</span></div>
+<button v-for="l in logs" class="log historyrow" @click="seeLog(l)"><span class="smalltile"><i-c :n="iconOf(l.key)"/></span><span>{{l.what}}<small>{{l.id}} · {{getCase(l.id)?.name}}</small></span><div class="grow"></div><span class="row"><avatar :i="l.who"/>{{profiles[l.who][1]}}</span><span class="time" :title="fmt(l.date,true)+' · '+when(l.date)">{{age(l.date)}}</span></button>
+<div class="void" v-if="!logs.length"><span class="emblem"><i-c n="History" :s="25"/></span>
+<h2>{{q?'該当する履歴はありません':'操作履歴はまだありません'}}</h2>
+<p v-if="!q">ケースを編集したり、コメントを追加したりすると、ここに表示されます。</p>
+<button v-if="q" class="btn" @click="q=''">Clear search</button>
+<div v-else class="row flexwrap"><button class="btn" @click="openCase(active)">Open case <i-c n="ArrowRight"/></button></div>
+</div></section>
+<div class="split" v-if="page==='data'">
+<section class="card">
+<div class="cardtop"><h2 class="row"><i-c n="FolderDown"/>Case exports</h2><span class="flag">JSON</span></div>
+<button class="log exportrow" v-for="c in db.cases" @click="exportJSON(documentFor(c),c.id)"><span class="emblem"><i-c n="FileJson"/></span><span><b>{{c.name}}</b><small>{{c.id}} · {{c.nodes.length}} {{c.nodes.length===1?'entity':'entities'}} · {{c.evidence.length}} {{c.evidence.length===1?'source':'sources'}}</small></span><span class="grow"></span><i-c n="Download"/></button>
+</section>
+<div class="col">
+<section class="card"><div class="inset darkfield storage"><div class="row"><i-c n="Database"/>Workspace<span class="grow"></span><span class="caption">{{live?'SQLite':'Offline'}}</span></div>
+<div class="storagenum">{{db.cases.length}} <span>{{db.cases.length===1?'case':'cases'}}</span></div>
+<div class="row">{{roll('nodes')}} entities <span>·</span>{{roll('events')}} {{roll('events')===1?'event':'events'}}</div></div>
+<div class="inset" v-if="live"><h2>Case data</h2><p class="copy">JSONには各ケースの最新版が含まれます。過去の版やコメントはデータベースのバックアップに含まれます。</p><button v-if="m" class="btn" @click="go('management',null,'backups')"><i-c n="DatabaseBackup"/>Backup &amp; Restore</button></div><div class="inset" v-else><h2>Browser storage</h2><p class="copy">変更内容はこのブラウザに保存されます。</p><button class="btn" @click="openForm('Reset')"><i-c n="RotateCcw"/>Reset demo</button></div>
+</section></div></div>
+<div class="split preferences" v-if="page==='settings'">
+<section class="card">
+<div class="cardtop"><h2 class="row"><i-c n="SlidersHorizontal"/>Preferences</h2><span class="flag">This browser</span></div>
+<!--CANVAS-->
+<button v-for="[k,v,i] in [['showGrid','Canvas grid','Grid2x2'],['showLabels','Relationship labels','Tags'],['compact','Compact lists','ListCollapse']]" role="switch" :aria-checked="db[k]" class="log" @click="togglePref(k)"><i-c :n="i"/>{{v}}<div class="grow"></div><span :class="['switch',{enabled:db[k]}]"></span></button>
+</section>
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="Users"/>Lab members</h2><span class="flag" v-if="!live">Sample team</span><button class="btn" v-if="live&&db.me.ID!=='local'" @click="signOut">Sign out</button></div>
+<div class="log" v-for="([initials,name,role],i) in profiles" v-show="role"><avatar :i="i"/><b>{{name}}</b><div class="grow"></div><small>{{role}}</small></div></section>
+</div>

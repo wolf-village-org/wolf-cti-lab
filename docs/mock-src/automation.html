@@ -1,0 +1,88 @@
+<template v-if="page==='review'&&aq">
+<div class="aq" :aria-busy="aq.pending">
+ <div class="aq-status card" v-if="aq.state">
+  <span :class="['aq-dot',{on:aq.state.Enabled}]"></span>
+  <strong>{{aq.state.Enabled?'Auto processing':'Paused'}}</strong>
+  <span class="aq-time">最終処理　{{aq.date(aq.state.Ran)}}　·　{{aq.state.Policy}}</span>
+  <div class="grow"></div>
+  <button v-if="m" class="btn" :disabled="aq.pending" @click="aq.update('configure')"><i-c :n="aq.state.Enabled?'Pause':'Play'" :s="15"/>{{aq.state.Enabled?'Pause':'Enable'}}</button>
+  <button v-if="m" class="btn primary" :disabled="aq.pending" @click="aq.update('run')"><i-c n="ListRestart" :s="16"/>Run on saved articles</button>
+ </div>
+ <div v-if="aq.error" role="alert" class="admin-notice error">{{aq.error}}</div>
+ <div v-if="aq.state" class="aq-tabs">
+  <button v-for="t in aq.tabs" :aria-pressed="aq.tab===t.k" @click="aq.choose(t.k)" :disabled="aq.pending">{{t.k}} <b>{{t.count}}</b></button>
+ </div>
+ <div class="aq-grid" v-if="aq.state">
+  <section class="card">
+   <label class="aq-search"><i-c n="Search" :s="16"/><input type="search" placeholder="Search articles" aria-label="Search articles" v-model="aq.query" @input="aq.select(aq.rows[0])"></label>
+   <div class="aq-list">
+    <button v-for="a in aq.rows" :key="a.Doc" :aria-pressed="aq.selected===a.Doc" @click="aq.select(a)" :disabled="aq.pending">
+     <small>{{intel.sourceNames[a.Provider]}}　·　RSS-{{a.Doc}}<span>{{aq.names[a.Status]}}</span></small>
+     <strong>{{a.Title}}</strong>
+    </button>
+    <p class="pad" v-if="!aq.rows.length">{{aq.query?'該当する記事はありません。':aq.tab==='Review'?'レビュー待ちはありません。':'記事はありません。'}}</p>
+   </div>
+  </section>
+  <section class="card aq-detail" v-if="aq.current" :key="aq.current.Doc">
+   <div class="aq-head">
+    <small>{{intel.sourceNames[aq.current.Provider]}}　/　{{aq.id}} <span v-if="aq.current.Revision">　·　Rev. {{aq.current.Revision}}</span></small>
+    <h2>{{aq.current.Title}}</h2>
+    <div v-if="aq.reviewing" class="aq-reason"><i-c n="CircleHelp"/> {{aq.current.Reason}}</div>
+    <p v-else>{{aq.current.Reason}}</p>
+    <div class="aq-actions">
+     <button v-if="aq.current.Previous" class="btn" @click="aq.open('diamond','RSS-'+aq.current.Previous)">旧版 RSS-{{aq.current.Previous}}</button>
+     <template v-if="aq.current.Revision">
+      <button class="btn" @click="aq.open('diamond')"><i-c n="Diamond"/>Diamond Model</button>
+      <button class="btn" @click="aq.open('inference')"><i-c n="Waypoints"/>Inference</button>
+     </template>
+     <template v-if="!viewer">
+      <template v-if="aq.reviewing">
+       <button v-if="aq.current.Revision" class="btn primary" :disabled="aq.pending" @click="aq.update('resolve')"><i-c n="Check"/>確認済みにする</button>
+       <template v-else>
+        <button v-if="aq.events.length" class="btn primary" :disabled="aq.pending" @click="aq.update('draft')"><i-c n="FilePenLine"/>下書きを作成して編集</button>
+        <button class="btn" :disabled="aq.pending" @click="aq.update('dismiss')">見送る</button>
+       </template>
+      </template>
+      <button v-else class="btn" :disabled="aq.pending" @click="aq.update('reopen')"><i-c n="Inbox"/>レビューへ</button>
+     </template>
+    </div>
+   </div>
+   <p class="pad" v-if="aq.loading">Loading…</p>
+   <template v-else-if="aq.article">
+    <div v-if="aq.current.Revision&&!aq.loading&&aq.history[0]?.Revision!==aq.current.Revision" class="aq-reason">この版は未処理です。</div>
+    <details class="aq-checks" v-for="(h,i) in aq.history" :key="h.Revision+'-'+h.Policy" :open="i===0">
+     <summary>Inference　·　Rev. {{h.Revision}}　<small>{{aq.date(h.At)}}　{{h.Policy}}</small></summary>
+     <div v-if="i===0&&h.Checks.length" class="aq-mode">{{h.Checks[0].Right?'同じ登録IDの集合か':'登録IDが頂点に含まれるか'}}</div>
+     <div class="aq-matrix">
+      <small>Question</small><small>Observed only</small><small>+ Inferred</small>
+      <template v-for="x in h.Checks">
+       <span>{{x.Role}} <small>{{x.Left}}{{x.Right?' ↔ '+x.Right:' ∋ '+x.Entity}}</small></span>
+       <span><small v-if="aq.prior(i,x,'Strict')">{{aq.prior(i,x,'Strict')}} → </small>{{aq.labels[x.Strict]}}</span>
+       <span><small v-if="aq.prior(i,x)">{{aq.prior(i,x)}} → </small><b :class="x.Expanded">{{aq.labels[x.Expanded]}}</b></span>
+      </template>
+     </div>
+    </details>
+    <div class="aq-event" v-for="e in aq.events" :key="e.id">
+     <h3>{{e.id}}　{{e.name}}</h3>
+     <div v-for="f in e.fields" class="aq-field">
+      <div><i-c :n="f.icon" :s="15"/>{{f.key}}</div>
+      <details v-if="f.value"><summary>{{f.value}}　<small>{{f.kind}}</small></summary>
+       <blockquote>{{f.quote}}</blockquote><small>{{f.why}}</small>
+      </details><small v-else>Unknown</small>
+     </div>
+    </div>
+    <div class="aq-foot">
+     <details v-if="aq.current.Related.length"><summary>別発行元の照合候補　{{aq.current.Related.length}}</summary>
+      <button class="btn" v-for="id in aq.current.Related" @click="aq.open('diamond','RSS-'+id)">RSS-{{id}}</button>
+     </details>
+     <details v-if="aq.article.Matches?.length"><summary>Enrichment　·　{{aq.article.Matches.length}} matches</summary>
+      <p v-for="match in aq.article.Matches"><small>{{intel.sourceNames[match.Provider]}}</small>　{{match.Title}}</p>
+     </details>
+     <details v-if="aq.article.Body"><summary>Article text　·　{{aq.article.Body.length.toLocaleString()}} characters</summary><p class="ix-prose">{{aq.article.Body}}</p></details>
+    </div>
+   </template>
+  </section>
+  <section class="card void" v-else><i-c n="ListChecks" :s="35"/><h2>{{aq.tab}}</h2></section>
+ </div>
+</div>
+</template>

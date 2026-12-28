@@ -1,0 +1,38 @@
+<div v-else class="journey">
+<div class="trackbar row flexwrap">
+<div class="pills"><button v-for="([mode,icon,label]) in [['Timeline','GitBranch','Timeline'],['Groups','Group','Activity Groups']]" :aria-pressed="threadMode===mode" @click="threadMode=mode"><i-c :n="icon" :s="15"/>{{label}}</button></div>
+<div class="grow"></div><button class="textlink" @click="openCase(active)"><i-c n="FolderOpen" :s="15"/>{{active.id}}<i-c n="ArrowUpRight" :s="14"/></button>
+</div>
+<div class="split">
+<div class="trail" v-if="threadMode==='Timeline'">
+<article class="step" v-for="e in orderedEvents" :key="e.id">
+<div class="stepdate row"><span class="dotmark"><i-c n="Diamond" :s="13"/></span><span>{{e.date?fmt(e.date,true)+'　'+when(e.date):'日時不明'}}</span><span class="hair"></span><span class="sid">{{e.id}}</span></div>
+<section class="card">
+<div class="inset">
+<div class="row"><span class="caption">{{e.phase}}</span><div class="grow"></div><button v-if="!viewer" class="iconbtn" aria-label="Edit event" title="Edit event" @click="openForm('Event',e)"><i-c n="Pencil" :s="15"/></button></div>
+<h2 class="large">{{e.name}}</h2><p class="copy">{{e.desc}}</p>
+</div>
+<div class="rolegrid darkfield" :class="{day:db.light}">
+<button v-for="([label,icon],i) in axes" :disabled="viewer&&!e.axes[i]" :class="'rolepart ax'+i" @click="node(e.axes[i])?inspect('Entity',node(e.axes[i])):openForm('Event',e)">
+<span class="rolehead"><i-c :n="icon" :s="16"/>{{label}}</span><strong>{{roleText(e,i)}}</strong></button>
+</div>
+<div class="footrow row flexwrap"><button v-for="source in e.sources||(e.source?[e.source]:[])" class="textlink" @click="evidence(source)"><i-c n="Files" :s="16"/> {{source}}</button><span class="grow"></span><button class="btn" @click="go('diamond',active);eventID=e.id"><i-c n="Diamond" :s="15"/>Diamond Model<i-c n="ArrowRight" :s="14"/></button></div>
+</section>
+</article>
+</div>
+<div v-else class="col">
+<div class="card groupitem" v-for="g in groupings">
+<button class="row headlink" @click="inspect('Entity',g.n)"><span class="emblem"><i-c :n="types[g.n.type][0]"/></span><span><small>{{g.n.type}}</small><b>{{g.n.name}}</b></span><span class="grow"></span><span class="sid">{{g.events.length}} events</span></button>
+<button class="log" v-for="e in g.events" @click="go('diamond',active);eventID=e.id"><i-c n="Diamond"/><span>{{e.name}}<small>{{e.id}} · {{e.phase}}</small></span><span class="grow"></span><i-c n="ArrowUpRight"/></button></div>
+<div class="card void" v-if="!groupings.length"><i-c n="GitFork" :s="28"/><h2>Activity Groups</h2><p>{{active.events.length===1?'イベントが2件以上あると、共通の要素を確認できます。':'複数のイベントに共通する要素はありません。'}}</p></div>
+</div>
+<aside class="col"><section class="card inset">
+<h2 class="row"><i-c n="GitBranch"/>Thread overview</h2>
+<div class="tally"><div v-for="[n,label] in [[active.events.length,'Events'],[groupings.length,'Shared entities'],[active.evidence.length,'Evidence']]"><b>{{n}}</b><small>{{label}}</small></div></div>
+<button class="btn stretch" @click="go('graph',active)"><i-c n="Network"/>Knowledge Graph <i-c n="ArrowUpRight" :s="15"/></button>
+</section>
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="Files"/>Evidence</h2><button class="iconbtn" @click="showLibrary('evidence',active)" aria-label="View case evidence"><i-c n="ArrowUpRight"/></button></div>
+<button class="log" v-for="item in active.evidence.slice(0,4)" @click="inspect('Evidence',item)"><span><small class="sid">{{item.id}}</small><b>{{item.title}}</b><small>{{fmt(item.date,true)}}</small></span><span class="grow"></span><i-c n="ChevronRight" :s="16"/></button>
+<div class="pad" v-if="!active.evidence.length&&!viewer"><button class="btn" @click="openForm('Evidence')">Add evidence</button></div></section>
+</aside>
+</div></div>

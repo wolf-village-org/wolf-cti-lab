@@ -1,0 +1,26 @@
+<section v-if="page==='cases'&&!isCase" class="library">
+<div class="row flexwrap filterset"><label class="find"><i-c n="Search"/><input placeholder="Search cases…" v-model="q"></label><div class="grow"></div><select aria-label="Status" v-model="filter" class="btn"><option value="All">All statuses</option><option v-for="s in statusList">{{s}}</option></select></div>
+<div class="casegrid">
+<article class="card casetile" v-for="c in list" :key="c.id">
+<button class="inset casemain" @click="openCase(c)">
+<div class="row"><span class="emblem"><i-c n="FolderOpen"/></span><b class="sid">{{c.id}}</b><span class="grow"></span><status :id="c.status"/></div>
+<h2 class="large">{{c.name}} <i-c n="ArrowUpRight" :s="18"/></h2>
+<p class="copy">{{short(c.note,132)}}</p></button>
+<div class="footrow row"><button v-for="[field,view,icon] in [['nodes','graph','Network'],['events','threads','GitBranch'],['evidence','evidence','Files']]" class="row miniopen" :title="view" :aria-label="view+' · '+c.name" @click="showLibrary(view,c)"><i-c :n="icon" :s="15"/>{{c[field].length}}</button><span class="grow"></span><small>{{fmt(c.date,true)}}</small><avatar :i="c.owner"/></div></article>
+<button v-if="!viewer&&list.length===1&&!q&&filter==='All'" class="addcase" @click="openForm('Case')"><i-c n="FolderPlus" :s="24"/>New case</button>
+</div>
+<div v-if="!list.length" class="card void"><i-c n="FolderSearch" :s="26"/><h2>該当するケースはありません</h2><button class="btn" @click="filter='All';q=''">Clear filters</button></div>
+</section>
+<div v-if="isCase" class="dash">
+<div class="col"><section class="card"><div class="cardtop"><h2 class="row"><i-c n="FolderOpen"/>Overview</h2><status :id="active.status"/></div>
+<div class="pad"><p class="jp">{{active.note||'No notes'}}</p><div class="casecounts darkfield" :class="{day:db.light}">
+<button v-for="[k,n,p] in [['nodes','Entities','entities'],['edges','Relationships','graph'],['events','Events','diamond'],['evidence','Evidence','evidence']]" @click="showLibrary(p,active)"><b>{{active[k].length}}</b>{{n}}</button></div>
+<div class="row flexwrap"><button v-for="p in (live?['diamond','threads','inference','matrix']:['diamond','threads','matrix'])" class="btn" @click="go(p,active)"><i-c :n="iconOf(p)"/>{{pages.find(v=>v[0]===p)[2]}}</button></div></div></section>
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="NotebookPen"/>Research notes</h2><button class="textlink" @click="showLibrary('hypotheses',active)">Hypotheses →</button></div>
+<button v-for="x in active.hypotheses" class="log" @click="inspect('Hypothesis',x)"><i-c n="Lightbulb"/><span>{{x.title}}<small>{{x.status}}</small></span></button>
+<div class="pad"><div v-for="comment in active.comments" class="comment"><small>{{profiles[comment.author][1]}} · {{age(comment.date)}}</small><p>{{comment.text}}</p></div>
+<textarea v-if="!viewer" v-model="note" placeholder="Add a comment…" rows="3"></textarea><button class="btn primary" v-if="!viewer" :disabled="!note.trim()" @click="comment">Add comment</button></div></section></div>
+<div class="col"><section class="card"><div class="cardtop"><h2 class="row"><i-c n="Info"/>Case details</h2><button class="iconbtn" aria-label="Export case" @click="exportJSON(documentFor(active),active.id)"><i-c n="Download"/></button></div>
+<div class="pad"><div class="row"><avatar :i="active.owner"/>{{profiles[active.owner][1]}} · Owner</div><p>{{'Updated '+fmt(active.date,true)}}</p>
+<button class="btn stretch" @click="showLibrary('reports',active)"><i-c n="BookOpen"/>Reports ({{active.reports.length}})</button></div></section>
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="Files"/>Evidence</h2><button v-if="!viewer" class="iconbtn" title="Add evidence" aria-label="Add evidence" @click="openForm('Evidence')"><i-c n="Plus"/></button></div><button class="log" v-for="item in active.evidence" @click="inspect('Evidence',item)"><i-c n="FileText"/><span>{{item.title}}<small>{{item.id}}</small></span></button></section></div></div>

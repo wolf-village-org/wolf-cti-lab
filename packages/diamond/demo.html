@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>WOLF CTI Lab · Diamond Model 判定実験</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ed;color:#272820;font:14px/1.65 "Yu Gothic UI",Meiryo,sans-serif;--pine:#16594e;--rust:#9b4226;--paper:#fffdf8;--line:#dedcd0}
+header{background:#202c27;color:#f6f1df}header div,main{width:min(1120px,93%);margin:auto}header div,.row,.options{display:flex;align-items:center;gap:12px;justify-content:space-between}header div{height:57px}header b{font:700 italic 21px Georgia;letter-spacing:.7px}header span{font:12px monospace;color:#e3d8b9}
+main{padding:28px 0 55px}h1,h2,h3,p{margin:0}h1{font:600 clamp(26px,4vw,38px)/1.35 Georgia,"Yu Mincho",serif;margin:6px 0}h2{font-size:18px}h3{font-size:14px;margin:18px 0 7px}p{color:#5d6156}small{font-size:12px;color:#686e63}.k{font:bold 11px/1.5 monospace;letter-spacing:1.5px;color:var(--rust)}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin:21px 0 14px}.box{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px;min-width:0}.options{gap:5px;margin-top:8px;background:#efeee5;padding:4px;border-radius:9px}
+button,select{font:inherit;font-weight:600;color:#42483d;background:var(--paper);cursor:pointer;border:1px solid #d9dbcf;border-radius:6px;padding:7px 10px}button:hover,select:hover{border-color:var(--pine)}
+.options button{flex:1;background:transparent;border-color:transparent;font-size:13px;padding:6px 3px}.options button[aria-pressed=true]{background:var(--pine);color:white}
+svg{display:block;width:100%;max-height:231px;margin:10px 0}svg text{font:600 14px "Yu Gothic UI",sans-serif;fill:#263d35;dominant-baseline:middle;text-anchor:middle}
+path{fill:none;stroke:#b8c1ba;stroke-width:2;stroke-dasharray:5 4}rect{fill:#f4f2e9;stroke:#d1d4cb}.lit rect{fill:#e1f0e8;stroke:#407d70;stroke-width:1.4}.lit path{stroke:#267568;stroke-width:2.3;stroke-dasharray:none}
+.dim{opacity:.41}.ev{display:grid;grid-template-columns:1fr 1fr;gap:15px}.ev label,aside label{display:grid;gap:5px;font-size:13px;font-weight:600}select{width:100%;min-width:0;font-size:14px}
+#answer{border-left:4px solid var(--pine);background:#eaf2ea;padding:15px 17px;margin-top:18px;border-radius:0 7px 7px 0}#answer.warn{border-color:var(--rust);background:#fbefe6}#verdict{font-size:28px;color:var(--pine);line-height:1.4}#answer.warn #verdict{color:var(--rust)}
+#answer p{font-size:13px;color:#414c46;margin-top:3px}.candidate{display:grid;grid-template-columns:auto 1fr auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:center}.candidate strong{color:var(--pine)}.code{font:13px monospace}.muted{color:#83877e}.no{color:var(--rust)}.note{margin-top:12px;font-size:13px}.info{background:#f0eee3;padding:13px 17px;border-radius:9px}.info b{color:#303930}.group{margin-top:24px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin:13px 0 9px;white-space:nowrap;text-align:left}td,th{padding:9px 15px;border-bottom:1px solid var(--line);font-size:13px}th{background:#f0efe7}td:nth-child(n+5){color:var(--pine);font-weight:bold}td.change{background:#e4f2e9}footer{font-size:12px;line-height:1.9;color:#61665c;margin-top:20px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.box{padding:16px}header span{font-size:10px}.ev{gap:6px}.options button{font-size:12px}.row{flex-wrap:wrap}select{padding:7px 4px}svg text{font-size:16px}main{width:94%}}
+</style>
+<header><div><b>WOLF CTI Lab</b><span>DIAMOND MODEL · LEAN 4</span></div></header>
+<main>
+<div class="k">01 / ACTIVITY THREAD　·　表3・補表D</div>
+<h1>利用者はリンクを開いたか</h1>
+<p>メールの受信と、その後の通信を確認しました。自動検査の記録から、クリックの有無をどこまで言えるでしょうか。</p>
+<div class="grid">
+<section class="box">
+<div class="row"><h2>候補に含める説明</h2><button id="reset">初期状態に戻す</button></div>
+<div class="options" role="group" aria-label="候補の単位"><button id="path">単一路のみ</button><button id="sets">両方の発生を許す</button></div>
+<svg viewBox="0 0 540 204" aria-label="受信からクリックまたは自動検査を経て通信に至る仮説" role="img">
+<g id="upper"><path d="M116 100 L209 43 M330 43 L424 100 M198 42 l11 1 -5 10 M413 100 l11 0 -5 -10"/></g>
+<g id="lower"><path d="M116 104 L209 161 M330 161 L424 104 M198 161 l11 0 -5 -10 M413 104 l11 0 -5 10"/></g>
+<g id="n0"><rect x="5" y="79" width="111" height="46" rx="10"/><text x="61" y="103">受信</text></g>
+<g id="n1"><rect x="210" y="20" width="120" height="46" rx="10"/><text x="270" y="44">クリック</text></g>
+<g id="n2"><rect x="210" y="138" width="120" height="46" rx="10"/><text x="270" y="162">自動検査</text></g>
+<g id="n3"><rect x="424" y="79" width="111" height="46" rx="10"/><text x="480" y="103">通信</text></g>
+</svg>
+<p id="scope"></p><small>緑は残った説明に含まれる事象です。矢印は仮説で、因果関係の確定を示しません。</small>
+<h3>追加する証拠</h3>
+<div class="ev"><label>利用者のクリック<select id="click"><option>不明</option><option>ありを確認</option><option>なしを確認</option></select></label><label>自動検査<select id="scan"><option>不明</option><option>ありを確認</option><option>なしを確認</option></select></label></div>
+</section>
+<aside class="box" aria-live="polite">
+<label>判定する問い<select id="q"><option>クリックはあったか</option><option>自動検査はあったか</option><option>少なくとも一方が起きたか</option><option>両方とも起きたか</option></select></label>
+<div id="answer"><div class="row"><b id="verdict"></b><span class="code" id="bits"></span></div><p id="why"></p></div>
+<div class="row"><h3>証拠と両立する説明</h3><small id="count"></small></div>
+<div id="list"></div>
+<p class="note" id="compare"></p>
+</aside>
+</div>
+<p class="info"><b>定理5の前提　</b>実際に起きたことを説明できる候補が最初から含まれ、証拠で絞った後も残ることが必要です。候補が多いほど確からしいとは限りません。</p>
+<section class="box group">
+<div class="k">02 / ACTIVITY GROUP　·　表5</div><h2>同じ入力でも、分類の条件で所属先が変わる</h2>
+<p>既知のインフラIDで分類します。追加時は既存の群だけを許可し、再分類時は新しい群を許可して閾値を80から79に下げます。</p>
+<div class="scroll"><table><thead><tr><th>番号</th><th>入力</th><th>インフラID</th><th>確信度</th><th>初期</th><th>追加後</th><th>再分類後</th></tr></thead><tbody id="groups"></tbody></table></div>
+<small>入力4は閾値、入力6は新しい群の許可が結果を変えます。番号と確信度は論文の合成例です。同一群への所属だけでは、攻撃者の同一性は判定できません。</small>
+</section>
+<footer>『Lean 4 によるダイヤモンドモデルの形式化と形式検証』の定義を利用した計算例です。<br>Lean 4.19.0 で計算した全72通りと表5の結果を収録。外部通信、保存、実データへの書き込みは行いません。</footer>
+</main>
+<script src="reference.js"></script>
+<script>
+const el=id=>document.getElementById(id), states={necessary:['必然','1, 0','残った説明がすべて問いを肯定します。'],refuted:['排除','0, 1','残った説明がすべて問いを否定します。'],openQuestion:['未確定','1, 1','肯定する説明と否定する説明が両方残ります。'],inconsistent:['候補なし','0, 0','この条件を満たす説明がありません。候補の作り方と証拠を再確認してください。']}
+let mode=1
+function show(){
+ const [a,b,q]=['click','scan','q'].map(x=>el(x).selectedIndex)
+ const run=m=>paper.runs.find(r=>r.mode===m&&r.click===a&&r.scan===b&&r.q===q)
+ const r=run(mode),other=run(1-mode),[title,bits,why]=states[r.verdict]
+ el('path').setAttribute('aria-pressed',mode===0);el('sets').setAttribute('aria-pressed',mode===1)
+ el('scope').textContent=mode?'クリックと自動検査が別の時刻に両方起きた説明も含めます。':'受信から通信までの経路を一つに限定します。'
+ el('verdict').textContent=title;el('why').textContent=why;el('bits').textContent='(h₁, h₀) = ('+bits+')'
+ el('answer').classList.toggle('warn',r.verdict==='inconsistent'||r.verdict==='refuted')
+ const base=paper.runs.find(v=>v.mode===mode&&!v.click&&!v.scan).kept
+ el('count').textContent=r.kept.length+' / '+base.length+' 件'
+ const list=el('list');list.replaceChildren()
+ for(const s of base){
+  const c=s.includes(1),d=s.includes(2),yes=[c,d,c||d,c&&d][q],kept=r.kept.some(t=>t.join()===s.join())
+  const row=document.createElement('div');row.className='candidate'+(kept?'':' muted')
+  for(const value of [kept?'✓':'×',c&&d?'クリックと自動検査':c?'クリックのみ':'自動検査のみ',kept?(yes?'肯定':'否定'):'除外']){
+   const txt=document.createElement('span');txt.textContent=value;row.append(txt)
+  }
+  if(kept){row.lastChild.style.color=yes?'var(--pine)':'var(--rust)';row.lastChild.style.fontWeight='700'}
+  list.append(row)
+ }
+ for(let i=0;i<4;i++){
+  const cls=r.kept.some(t=>t.includes(i))?'lit':'dim'
+  el('n'+i).setAttribute('class',cls)
+  if(i===1||i===2)el(i===1?'upper':'lower').setAttribute('class',cls)
+ }
+ el('compare').textContent='証拠を変えずに'+(mode?'単一路に限定すると':'両方の発生を許すと')+'「'+states[other.verdict][0]+'」になります。'
+}
+function reset(){mode=1;el('click').selectedIndex=0;el('scan').selectedIndex=1;el('q').selectedIndex=0;show()}
+el('reset').onclick=reset;el('path').onclick=()=>{mode=0;show()};el('sets').onclick=()=>{mode=1;show()}
+for(const i of ['click','scan','q'])el(i).onchange=show
+paper.groups[2].forEach((_,i)=>{
+ const row=el('groups').insertRow()
+ const out=x=>x==='-'?'未所属':x==='absent'?'未入力':'群 '+x
+ const values=[i,i===1?'スレッド':'事象',[7,7,8,'未知',7,7,9][i],[95,80,90,'未知',79,99,99][i],...paper.groups.map(a=>out(a[i]))]
+ values.forEach((v,j)=>{const cell=row.insertCell();cell.textContent=v;if(j>4&&v!==values[j-1])cell.className='change'})
+})
+reset()
+</script>
+</html>

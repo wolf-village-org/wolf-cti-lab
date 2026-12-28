@@ -1,0 +1,141 @@
+<div class="ix" v-if="intel&&(page==='inbox'||page==='enrichment')">
+ <template v-if="page==='inbox'">
+  <form class="card pad ix-import" v-if="intel.form" @submit.prevent="intel.submit">
+   <div class="ix-tools"><h2>Import intelligence</h2><div class="grow"></div>
+    <select aria-label="Format" v-model="intel.format" @change="intel.file=null">
+     <option value="text">Article / Note</option><option value="pdf">PDF · 5 MiB</option><option value="csv">CSV</option><option value="json">JSON</option>
+    </select>
+   </div>
+   <div class="ix-fields" v-if="['text','pdf'].includes(intel.format)">
+    <label>Title<input required maxlength="320" v-model="intel.form.Title" placeholder="資料のタイトル"></label>
+    <label>Source<input required maxlength="160" v-model="intel.form.Source" placeholder="発行元・調査記録"></label>
+    <label>Source URL<input type="url" v-model="intel.form.URL" placeholder="https://…"></label>
+    <label>Published · UTC<input type="date" v-model="intel.form.Published"></label>
+    <label class="ix-wide">Summary / Excerpt<textarea rows="3" v-model="intel.form.Summary" placeholder="要約または抜粋。URL 先の本文取得・PDF 解析は行いません。"></textarea></label>
+    <label class="ix-wide">Match terms · 区切りは |<input v-model="intel.form.Terms" placeholder="Invoice lure | billing.example.org"></label>
+   </div>
+   <p v-else>最大500件・8 MiB。{{intel.format==='csv'?'CSV のヘッダーは Title,Source,URL,Published,Summary,Terms。Terms は | 区切りです。':'JSON はオブジェクトの配列。Title と Source は必須、Terms は文字列の配列です。'}}</p>
+   <label v-if="intel.format!=='text'">File<input type="file" :key="intel.format" required :accept="'.'+intel.format" @change="intel.file=$event.target.files[0]"></label>
+   <div class="ix-tools"><small>登録した資料はチーム全員が閲覧できます。</small><div class="grow"></div><button type="button" class="btn" @click="intel.toggleImport">Cancel</button><button class="btn primary">Save to inbox</button></div>
+  </form>
+  <form class="ix-tools" @submit.prevent="intel.search()">
+   <input type="search" class="grow" aria-label="Search inbox" placeholder="Search full text, IDs or aliases" v-model="intel.q">
+   <select aria-label="Source filter" v-model="intel.provider" @change="intel.search()"><option value="">All sources</option><option v-for="(name,k) in intel.sourceNames" :value="k">{{name}}</option></select>
+   <select aria-label="Diamond filter" v-model="intel.screening" @change="intel.search()"><option value="">All results</option><option v-for="(name,k) in intel.screeningNames" :value="k">{{name}}</option></select>
+   <label><input type="checkbox" v-model="intel.versions" @change="intel.search()"> Include past versions</label>
+   <button class="btn"><i-c n="Search"/>Search</button>
+  </form>
+ </template>
+ <template v-else>
+  <div class="ix-tools"><div class="ix-tabs"><button v-for="t in ['Matches','Timeline','Compare']" :class="{on:intel.tab===t}" @click="intel.switchTab(t)">{{t}}</button></div><div class="grow"></div>
+   <select style="max-width:min(290px,100%)" aria-label="Enrich entity" v-model="intel.entity" @change="intel.refresh()"><option value="">All entities</option><option v-for="n in intel.report?.Entities" :value="n.ID">{{n.Name}} · {{n.Kind}}</option></select>
+   <label>As of · UTC <input aria-label="As of" type="date" v-model="intel.asOf" @change="intel.entity='';intel.refresh()"></label>
+   <button class="btn" v-if="intel.asOf" @click="intel.asOf='';intel.entity='';intel.refresh()">Latest</button><button aria-label="Refresh analysis" class="btn" @click="intel.refresh()"><i-c n="RefreshCw"/></button>
+  </div>
+  <div class="ix-note" v-if="intel.asOf">日時は UTC の日末基準です。指定日までに保存した版と取得済み資料、日付が分かる事象のみを表示します。過去表示は読み取り専用です。</div>
+  <div class="ix-metrics card" v-if="intel.report">
+   <div><small>Related cases</small><strong>{{intel.report.HistoryCases}}</strong></div>
+   <div><small>Shared events</small><strong>{{intel.report.SharedEvents}}</strong></div>
+   <div><small>First seen · UTC</small><b>{{intel.viewDate(intel.report.First)}}</b></div>
+   <div><small>Last seen · UTC</small><b>{{intel.viewDate(intel.report.Last)}}</b></div>
+   <div><small>Analysis · Rev {{intel.report.Rev}}</small><b>{{intel.viewDate(intel.report.At)}}</b></div>
+  </div>
+ </template>
+ <div v-if="intel.error" role="alert" class="admin-notice error">{{intel.error}}</div>
+ <div v-if="intel.message" role="status" class="ix-note">{{intel.message}}</div>
+ <div v-if="intel.loading" class="card pad">Loading…</div>
+ <template v-else-if="!intel.error||intel.report">
+ <template v-if="page==='inbox'||intel.tab==='Matches'">
+  <div v-if="page==='enrichment'" class="ix-tools">
+   <input class="grow" type="search" placeholder="Filter by entity, source or title" aria-label="Match filter" v-model="intel.term">
+   <select v-model="intel.state" aria-label="Review status"><option value="All">All decisions</option><option value="suggested">Suggested</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select>
+   <button class="btn" @click="go('inbox',active)"><i-c n="Inbox"/>Intel Inbox</button>
+  </div>
+  <small v-if="page==='enrichment'&&intel.report?.More">資料の候補は最新250件を表示中です。過去の資料は Intel Inbox から検索できます。</small>
+  <div class="ix-layout" v-if="intel.current">
+   <section class="card ix-list"><div class="cardtop"><h2>{{page==='inbox'?'Documents':'Matches'}}</h2><small>{{page==='inbox'?intel.total:intel.list.length}} {{(page==='inbox'?intel.total:intel.list.length)===1?'result':'results'}}</small></div>
+    <div class="ix-scroll">
+     <button v-for="v in intel.list" :key="v.Ref" :class="{on:v.Ref===intel.current.Ref}" @click="intel.select(v)">
+      <small>{{v.Source}} · {{(v.Published||v.Acquired).slice(0,10)}}</small>
+      <span v-if="v.Screening&&page==='inbox'" class="ix-tag" :class="{green:v.Screening==='draft'}">{{intel.screeningNames[v.Screening]}}</span>
+      <b>{{v.Title}}</b>
+      <span class="ix-tag" v-if="intel.reviews[v.Ref]" :class="{green:intel.reviews[v.Ref].Decision==='accepted'}">{{intel.reviews[v.Ref].Decision}}</span>
+      <small v-else-if="page==='enrichment'">{{v.Terms.slice(0,3).join(' · ')}}</small>
+     </button>
+    </div>
+    <div v-if="page==='inbox'&&intel.total>25" class="ix-tools pad"><button class="btn" :disabled="!intel.offset" @click="intel.search(intel.offset-25)">Previous</button><small>{{intel.offset+1}} – {{intel.offset+intel.items.length}}</small><button class="btn" :disabled="intel.offset+25>=intel.total" @click="intel.search(intel.offset+25)">Next</button></div>
+   </section>
+   <article class="card ix-reader" v-for="v in [intel.current]" :key="v.Ref">
+    <div class="ix-paper">
+     <span class="eyebrow">{{v.Source}}</span>
+     <h2>{{v.Title}}</h2>
+     <div class="ix-tools"><small>Published / updated　{{intel.viewDate(v.Published)}}</small><small>Collected　{{intel.viewDate(v.Acquired)}} UTC</small></div>
+     <p v-if="!intel.article?.Body" class="ix-prose">{{v.Summary||'概要はありません。原資料を確認してください。'}}</p>
+     <!--ARTICLE-->
+     <div class="ix-tools" v-if="v.URL||v.File">
+      <a v-if="v.URL" :href="v.URL" target="_blank" rel="noopener noreferrer" class="btn"><i-c n="ExternalLink" :s="15"/>Original source</a>
+      <a v-if="v.File" :href="'/api/v1/intel/files/'+v.File" class="btn" download><i-c n="FileDown"/>Download PDF</a>
+     </div>
+     <div v-if="v.Terms?.length"><small>{{page==='inbox'?'Indexed terms':'Matching terms'}}</small><div class="ix-chips"><span v-for="t in v.Terms">{{t}}</span></div></div>
+     <details v-if="v.Related?.length"><summary>ATT&CK · Uses ({{v.Related.length}})</summary><div class="ix-chips"><span v-for="r in v.Related">{{r}}</span></div></details>
+     <details><summary>Provenance · {{v.Ref}}</summary><p v-if="v.URL">{{v.URL}}</p><small v-if="v.Digest">Record SHA-256　{{v.Digest}}</small><small v-if="v.File">File SHA-256　{{v.File}}</small><small v-if="v.Actor&&page==='inbox'">Collected by {{v.Actor}}</small></details>
+    </div>
+    <div class="ix-review">
+     <template v-if="active.id">
+      <small>Review · {{active.name}}</small>
+      <template v-if="intel.review">
+       <div class="ix-tools"><b>{{intel.review.Decision}}</b><span>{{intel.review.Actor}} · {{intel.viewDate(intel.review.At)}} UTC</span></div>
+       <div>{{intel.review.Reason}}</div>
+       <button class="textlink" v-if="intel.review.Evidence&&!intel.asOf" @click="showLibrary('evidence',active)">View evidence →</button>
+      </template>
+      <template v-else-if="!viewer&&!intel.asOf">
+       <p>採用すると選択ケースの Evidence に追加します。帰属や因果関係は確定しません。</p>
+       <textarea rows="2" v-model="intel.reason" placeholder="判断の理由（任意）" aria-label="Review note" maxlength="2000"></textarea>
+       <div class="ix-tools"><button class="btn primary" @click="intel.decide('accepted')"><i-c n="Check"/>Add evidence</button><button class="btn" @click="intel.decide('rejected')">Reject</button></div>
+      </template>
+      <span v-else>Read only</span>
+     </template>
+     <button v-else-if="!viewer" class="btn" @click="openForm('Case')">New case</button>
+    </div>
+   </article>
+  </div>
+  <div v-else class="card ix-blank">
+   <i-c :n="page==='inbox'?'Inbox':'ScanSearch'" :s="31"/>
+   <h2>{{page==='inbox'?'No documents':'No matches'}}</h2>
+   <p v-if="page==='inbox'">検索条件を変更するか、資料を登録してください。管理者は Data Sources から公開情報を収集できます。</p>
+   <p v-else>同じ種別のエンティティ名・別名や、資料に含まれる識別子を照合します。Timeline ではこのケースの事象を比較できます。</p>
+   <button class="btn" v-if="page==='enrichment'" @click="intel.tab='Timeline'">View timeline</button>
+   <button class="btn" v-else-if="m" @click="go('management',null,'feeds')">Data Sources</button>
+  </div>
+ </template>
+ <template v-else-if="intel.report">
+  <section class="card" v-if="intel.tab==='Timeline'">
+   <div class="cardtop"><h2>Event timeline</h2><small>{{intel.report.Events.length}} events · UTC</small></div>
+   <div class="ix-event" v-for="(e,i) in intel.report.Events" :key="e.CaseID+'/'+e.ID">
+    <div><b>{{intel.viewDate(e.At)}}</b><small>{{e.CaseID}} · {{e.ID}}</small></div>
+    <div><small>{{e.CaseTitle}} · {{e.Phase}}</small><h3>{{e.Name}}</h3><p v-if="e.Description">{{e.Description}}</p>
+     <div class="ix-axes"><div v-for="[k,icon] in axes"><small><i-c :n="icon" :s="13"/> {{k}}</small><b :class="{shared:e.CaseID!==active.id&&e.Vertices[k].Shared.length}">{{e.Vertices[k].Names.join(', ')||'Unknown'}}</b><small v-if="e.Vertices[k].Names.length">{{e.Vertices[k].Kind}}</small></div></div>
+    </div>
+    <button v-if="intel.report.Events.length>1" class="btn" @click="intel.compare(i)">Compare</button>
+   </div>
+   <p class="pad" v-if="!intel.report.Events.length">事象がまだありません。Diamond Model で事象を登録してください。</p>
+  </section>
+  <section v-else-if="intel.report.Events.length>1" class="card ix-compare">
+   <div class="cardtop"><h2>Diamond comparison</h2><label><input type="checkbox" v-model="intel.diffOnly"> Changes only</label></div>
+   <div class="ix-pair"><div><small>Event · UTC</small></div>
+    <div v-for="key in ['a','b']"><select style="width:100%" :aria-label="'Event '+key" v-model.number="intel[key]"><option v-for="(v,i) in intel.report.Events" :value="i">{{intel.eventLabel(v)}}</option></select><small>{{intel.report.Events[intel[key]].CaseID}} · {{intel.report.Events[intel[key]].Name}}</small></div>
+   </div>
+   <div v-if="intel.a===intel.b" class="pad">異なる2つの事象を選択してください。</div>
+   <template v-else>
+    <div class="ix-pair" v-for="row in intel.comparisons" :key="row.k">
+     <div><b><i-c :n="row.icon" :s="15"/> {{row.k}}</b><small :class="{changed:row.status==='Changed',shared:row.status==='Same'}">{{row.status}}</small></div>
+     <div v-for="v in row.fields">{{v.Names.join(' · ')||'—'}}<small v-if="v.Kind">{{v.Kind}}</small><small v-if="v.Evidence?.length">{{v.Evidence.join(' · ')}}</small><small v-if="v.Reason">{{v.Reason}}</small></div>
+    </div>
+    <p v-if="!intel.comparisons.length" class="pad">確認できる変化はありません。</p>
+   </template>
+   <p class="pad">頂点は名称の集合と判断種別を比較します。欠損は Unknown とし、同一の攻撃者とは判定しません。</p>
+  </section>
+  <div v-else class="card pad">比較には2件以上の事象が必要です。</div>
+ </template>
+ </template>
+</div>

@@ -1,0 +1,40 @@
+<small v-if="intel.articleBusy">Loading article…</small>
+<div role="alert" v-else-if="intel.articleError">{{intel.articleError}}</div>
+<template v-else-if="intel.article">
+ <aside v-if="!intel.article.Body" class="ix-note">
+  {{intel.article.Status==='pending'?'既存の概要のみです。Data Sources から再収集すると本文を確認できます。':'本文は取得できませんでした。概要からの推定は行いません。'}} · {{intel.article.Status}}
+ </aside>
+ <template v-else>
+  <details class="ix-full"><summary>Article text · {{intel.article.Body.length.toLocaleString()}} characters</summary>
+   <p class="ix-prose">{{intel.article.Body}}</p>
+   <small>{{intel.article.Status==='feed'?'RSS':'Official page'}} · {{intel.viewDate(intel.article.Fetched)}} UTC</small>
+   <small>SHA-256　{{intel.article.Digest}}</small>
+  </details>
+  <section class="ix-auto">
+   <div class="ix-tools"><i-c n="Diamond"/><b>Diamond drafts</b><span class="ix-tag">{{intel.article.Doc.Events?.length||0}} {{intel.article.Doc.Events?.length===1?'event':'events'}}</span><small>{{intel.article.Rules}}</small></div>
+   <template v-if="intel.article.Screening==='partial'">
+    <p><b>Lead only · {{intel.article.Lead}}</b><br>手口の手がかりがあります。同じ事象の攻撃者・インフラ・被害対象を特定できず、下書きは保留しました。</p>
+    <details><summary>根拠の抜粋</summary><p class="ix-prose">{{intel.article.LeadExcerpt}}</p></details>
+   </template>
+   <p v-else-if="intel.article.Screening==='no_signal'">実際の事象を示す表現を検出できませんでした。注意喚起や可能性の記述だけでは下書きを作成しません。</p>
+   <p v-else-if="intel.article.Screening==='no_method'">事象に関する語句はありますが、近くの記述から手口を特定できませんでした。</p>
+   <p v-else-if="!intel.article.Doc.Events?.length">事象の候補はありません。</p>
+   <p v-else>ルールで抽出した未確認の仮説です。各頂点を開いて根拠を確認できます。</p>
+   <div v-for="e in intel.article.Doc.Events" :key="e.ID" class="ix-eventdraft">
+    <b>{{e.ID}} · {{e.Name}}</b>
+    <details v-for="[k,icon] in axes" :key="k">
+     <summary><i-c :n="icon" :s="14"/><span>{{k}}</span><strong>{{intel.vertex(e,k)}}</strong></summary>
+     <p v-if="e[k].Kind==='unknown'">この頂点を裏付ける記述は特定できませんでした。</p>
+     <p v-else>{{intel.article.Doc.Evidence.find(x=>x.ID===e[k].Evidence[0])?.Excerpt}}</p>
+    </details>
+   </div>
+   <button class="btn" v-if="intel.article.Exists" @click="aq.open('diamond',intel.article.Doc.ID)">Open draft · {{intel.article.Doc.ID}}</button>
+   <button class="btn primary" v-else-if="!viewer&&intel.article.Doc.Events?.length" @click="intel.createDraft"><i-c n="Plus"/>Save draft case</button>
+   <details><summary>Enrichment · {{intel.article.Matches?.length||0}} reference matches</summary>
+    <small>ローカルの ATT&amp;CK・KEV・EPSS を照合。本文中の言及を含み、事件への関与を示すものではありません。</small>
+    <div class="ix-chips" v-if="intel.article.Terms?.length"><span v-for="t in intel.article.Terms">{{t}}</span></div>
+    <p v-for="m in intel.article.Matches"><b>{{m.Title}}</b><small>{{m.Provider}} · doc/{{m.ID}} · {{m.Term}}</small></p>
+   </details>
+  </section>
+ </template>
+</template>

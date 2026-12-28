@@ -1,0 +1,214 @@
+<div id="shell" :inert="busy" :class="{mini:compactNav, mobile,compact:db.compact}">
+<div class="mobileveil" @click="mobile=false"></div>
+<aside class="sidebar">
+<button class="brand" @click="go('dashboard')" title="WOLF CTI Lab" aria-label="WOLF CTI Lab">
+<i class="doparufu" role="img" aria-label="どぱるふくん"></i>
+<span class="wordmark" role="img" aria-label="WOLF"></span><em>CTI Lab</em></button>
+<div class="navscroll">
+<div v-for="[head,items] in nav" class="navgroup"><div class="navhead">{{head}}</div>
+<button v-for="[p,icon,name] in items" class="navitem" :class="{active:page===p}" @click="go(p)" :title="name">
+<i-c :n="icon" :s="18"/><span>{{name}}</span><small v-if="p==='cases'">{{activeCases.length}}</small></button>
+</div></div>
+<button class="account" @click="go('settings')" title="Profile"><avatar :i="0"/><span>{{profiles[0][1]}}<small>{{live?profiles[0][2]:'Administrator'}}</small></span><i-c n="ChevronsUpDown" :s="16"/></button>
+</aside>
+<div class="body">
+<header class="top">
+<button class="iconbtn desktop" @click="compactNav=!compactNav" aria-label="Toggle sidebar"><i-c n="PanelLeft" :s="19"/></button>
+<button class="iconbtn hamburger" @click="mobile=true" aria-label="Open menu"><i-c n="Menu"/></button>
+<button class="brand mobilebrand" @click="go('dashboard')" aria-label="WOLF CTI Lab"><i class="doparufu" role="img" aria-label="どぱるふくん"></i><span class="wordmark" role="img" aria-label="WOLF"></span><em>CTI Lab</em></button>
+<span class="vline"></span><div class="crumb"><span>{{group}}</span><i-c n="ChevronRight" :s="14"/><button @click="go(page)">{{pageInfo[2]}}</button><template v-if="isCase"><i-c n="ChevronRight" :s="14"/>{{active.id}}</template></div>
+<div class="grow"></div>
+<button class="searchbtn" @click="openForm('Search')"><i-c n="Search" :s="16"/><span>Search workspace</span><kbd>Ctrl K</kbd></button>
+<div class="menuhost"><button class="iconbtn bell" aria-label="Notifications" @click="toggle('bell');db.seen=true"><i-c n="Bell" :s="19"/><b v-if="!db.seen"></b></button>
+<div class="dropdown notifications" v-if="menu==='bell'"><strong>Notifications</strong><button v-for="l in db.logs.slice(0,4)" @click="seeLog(l)"><avatar :i="l.who"/><span>{{l.what}}<small>{{l.id}} · {{age(l.date)}}</small></span></button><button @click="go('activity')">All activity →</button></div></div>
+<span class="vline"></span><button class="spacebtn" @click="go('settings')"><i-c n="Layers" :s="16"/>{{live&&db.me.ID==='local'?'Local Lab':'Research Lab'}}<i-c n="ChevronDown" :s="14"/></button>
+</header>
+<main :data-view="page">
+<section class="card" v-if="!db.cases.length&&page!=='review'&&page!=='inbox'&&page!=='settings'&&page!=='management'">
+<div class="pad"><h1>WOLF CTI Lab</h1><p class="jp">{{viewer?'まだケースがありません。':'ケースを作成し、観測した事象と根拠を記録しましょう。'}}</p>
+<button v-if="!viewer" class="btn primary" @click="openForm('Case')"><i-c n="Plus"/>New case</button></div></section>
+<template v-else>
+<div class="pagetitle"><div><div class="eyebrow" v-if="isCase">{{active.id}}</div><h1>{{title}}</h1><div v-if="page==='inference'" class="ixmeta">{{active.name}}　/　Rev. {{active.rev}}</div></div>
+<div class="actions">
+<template v-if="page==='management'&&m">
+<button class="btn" :disabled="m.loading" @click="m.refresh();if(m.tab==='feeds')intel.refresh()"><i-c n="RefreshCw" :s="15"/>Refresh</button>
+<template v-if="m.data">
+<button v-if="m.tab==='members'" class="btn primary" :disabled="m.loading" @click="m.open('member')"><i-c n="UserPlus"/>Add member</button>
+<button v-if="m.tab==='backups'" class="btn primary" :disabled="m.loading" @click="m.open('create')"><i-c n="Plus"/>Create backup</button>
+<button v-if="m.tab==='audit'" class="btn primary" :disabled="!m.records.length" @click="exportJSON(m.records,'wolf-audit')"><i-c n="Download"/>Export JSON</button>
+</template>
+</template>
+<template v-if="page==='dashboard'">
+<label class="datebox"><i-c n="CalendarDays" :s="16"/><select v-model="days" aria-label="Period"><option :value="0">All time</option><option v-for="d in [7,14,30]" :value="d">Last {{d}} days</option></select><i-c n="ChevronDown" :s="14"/></label>
+</template>
+<button v-if="!viewer&&(page==='dashboard'||page==='cases'&&!isCase)" class="btn primary" @click="openForm('Case')"><i-c n="Plus"/>New case</button>
+<button v-if="live&&(page==='diamond'||isCase)" class="btn enrichjump" @click="go('enrichment',active)"><i-c n="ScanSearch"/>Enrich</button>
+<button v-if="page==='inbox'||page==='management'&&section==='feeds'" class="btn" @click="go('review')"><i-c n="ListChecks"/>Review Queue</button>
+<button v-if="page==='review'" class="btn" :disabled="aq.pending" @click="aq.update()"><i-c n="RefreshCw"/>Refresh</button>
+<button v-if="(page==='inbox'||page==='review')&&m" class="btn" @click="go('management',null,'feeds')"><i-c n="Rss"/>Data Sources</button>
+<button v-if="page==='inbox'&&!viewer" class="btn primary" @click="intel.toggleImport()"><i-c n="Import"/>Import</button>
+<template v-if="inCase&&db.cases.length"><label class="datebox casepick"><i-c n="FolderOpen" :s="16"/><select :value="caseID" @change="switchCase($event.target.value)" aria-label="Change case"><option v-for="c in db.cases" :value="c.id">{{c.id}} · {{c.name}}</option></select><i-c n="ChevronDown" :s="14"/></label></template>
+<button v-if="isCase&&!viewer" class="btn" @click="openForm('Case',active)"><i-c n="Pencil"/>Edit</button>
+<button v-if="isCase||page==='matrix'" class="btn primary" @click="go('graph',active)"><i-c n="Network"/>Open graph</button>
+<button v-if="page==='graph'&&!viewer" class="btn" @click="openForm('Relationship')"><i-c n="Link2"/>Link</button>
+<button v-if="page==='graph'&&!viewer" class="btn primary" @click="openForm('Entity')"><i-c n="Plus"/>Entity</button>
+<button v-if="live&&['diamond','threads'].includes(page)&&active.events.length" class="btn" @click="go('inference',active,'Overview',ev?.id)"><i-c n="Waypoints"/>Inference</button>
+<template v-if="page==='inference'&&active.events.length">
+<button v-if="active.id.startsWith('RSS-')" class="btn" @click="go('review',null,active.id)"><i-c n="History"/>Review history</button>
+<button class="btn" :disabled="!ix.result" @click="ix.download()"><i-c n="Download"/>JSON</button>
+<button v-if="!viewer" class="btn primary" :disabled="!ix.result||busy" @click="ix.save()"><i-c n="BookOpen"/>Save report</button>
+</template>
+<button v-if="page==='diamond'&&active.events.length>1" class="btn" @click="threadMode=threadMode==='Compare'?'Timeline':'Compare'"><i-c n="Columns2"/>{{threadMode==='Compare'?'Single event':'Compare'}}</button>
+<button v-if="!viewer&&(page==='diamond'||page==='threads')" class="btn primary" @click="openForm('Event')"><i-c n="Plus"/>New event</button>
+<button v-if="inLibrary&&!viewer" class="btn primary" @click="openForm(itemName[page])"><i-c n="Plus"/>New {{itemName[page].toLowerCase()}}</button>
+<button v-if="page==='data'" class="btn primary" @click="exportJSON(live?db.cases.map(documentFor):db,live?'wolf-cases':'wolf-mock')"><i-c n="Download"/>Export all</button>
+<button v-if="page==='activity'" class="btn" @click="exportJSON(logs,'activity')"><i-c n="Download"/>Export</button>
+</div></div>
+<template v-if="page==='dashboard'">
+<div class="stats"><button v-for="([label,v,icon,p,col,pts],i) in statList" class="card metric" @click="go(p)" :style="{'--tone':col}">
+<span class="metricname"><i-c :n="icon" :s="18"/>{{label}}</span>
+<div class="metricpicture"><b>{{v}}</b><i-c n="ArrowUpRight" :s="18"/></div>
+</button></div></template>
+<div :class="{dash:page==='dashboard'}" v-if="['dashboard','graph'].includes(page)">
+<section class="card graphcard">
+<div class="cardtop" v-if="page==='dashboard'"><h2 class="row"><i-c n="Network"/>Knowledge Graph</h2><div class="grow"></div><label class="pick"><select :value="caseID" @change="switchCase($event.target.value)" aria-label="Graph case"><option v-for="c in db.cases" :value="c.id">{{c.name}}</option></select><i-c n="ChevronDown" :s="14"/></label><button class="iconbtn" aria-label="Expand graph" title="Expand graph" @click="go('graph',active)"><i-c n="Maximize2" :s="16"/></button></div>
+<div v-else class="cardtop flexwrap">
+<label class="find"><i-c n="Search"/><input placeholder="Find entities…" v-model="q"></label>
+<select class="btn" v-model="kindFilter"><option value="All">All relationships</option><option v-for="k in marks">{{k}}</option></select>
+<div class="grow"></div>
+<button v-if="focus" class="btn" @click="focus=''">Clear focus <i-c n="X"/></button>
+<button class="btn" :class="{tint:db.showLabels}" @click="db.showLabels=!db.showLabels"><i-c n="Tags"/>Labels</button>
+<a class="btn" v-if="live&&active.nodes.length" :href="pngURL(active)" :download="active.id+'.png'" title="WOLF Graph · Simple layout (no labels)">PNG</a>
+<button class="iconbtn" aria-label="Export graph" title="Export graph" @click="exportJSON({nodes:active.nodes,edges:active.edges},active.id+'-graph')"><i-c n="Download"/></button>
+<button class="iconbtn" aria-label="Diamond model" title="Diamond Model" @click="go('diamond',active)"><i-c n="Diamond"/></button></div>
+<!--GRAPH-->
+<div class="legend"><button v-for="([icon,col],k) in types" v-show="active.nodes.some(n=>n.type===k)" :style="{'--tone':col}" :class="{faded:hidden.includes(k)}" @click="toggleType(k)"><b></b>{{k}}</button></div>
+</section>
+<template v-if="page==='dashboard'">
+<section class="card casebox" :class="{few:live&&activeCases.length<3}"><div class="cardtop"><h2 class="row"><i-c n="FolderOpen"/>Active Cases</h2><button class="textlink" @click="go('cases')">View all <i-c n="ArrowUpRight" :s="15"/></button></div>
+<button class="caseitem" v-for="c in activeCases.slice(0,4)" @click="openCase(c)">
+<div class="row"><span class="code">{{c.id}}</span><status :id="c.status"/></div>
+<div class="case-title">{{c.name}}</div>
+<div class="casefoot"><span><i-c n="Boxes" :s="13"/>{{c.nodes.length}} entities</span><span class="sep">·</span><span>{{fmt(c.date)}}</span><avatar :i="c.owner"/></div>
+</button>
+<div v-if="!activeCases.length" class="empty">No active cases</div>
+<div class="casejump" v-if="live&&activeCases.length<3">
+<div class="eyebrow">{{active.id}} · {{active.events.length}} {{active.events.length===1?'event':'events'}}</div>
+<h2>Diamond Model</h2>
+<p class="jp">{{short(active.note,92)||'事象ごとに主体、能力、インフラ、被害者を整理します。'}}</p>
+<div class="row flexwrap"><button class="btn" @click="go('diamond',active)"><i-c n="Diamond"/>Open</button><button v-if="active.events.length>1" class="btn" @click="go('diamond',active);threadMode='Compare'"><i-c n="Columns2"/>Compare</button></div>
+</div></section>
+</template></div>
+<div v-if="page==='dashboard'" class="dash lower">
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="History"/>Recent Activity</h2><button class="textlink" @click="go('activity')">View all <i-c n="ArrowUpRight" :s="15"/></button></div>
+<div class="void quiet" v-if="!logs.length"><i-c n="History" :s="23"/><p>この期間の操作履歴はありません。</p><button class="textlink" @click="openCase(active)">Open case <i-c n="ArrowUpRight" :s="14"/></button></div><button v-for="l in logs.slice(0,5)" class="log" @click="seeLog(l)"><span class="smalltile"><i-c :n="iconOf(l.key)" :s="16"/></span><span>{{l.what}}<small>{{getCase(l.id)?.name}}</small></span><span class="grow"></span><avatar :i="l.who"/><span class="time">{{age(l.date)}}</span></button>
+</section>
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="Boxes"/>Entity Types</h2><button class="iconbtn" title="All entities" aria-label="All entities" @click="go('entities')"><i-c n="ArrowUpRight"/></button></div>
+<div class="distribution"><div class="ring" :style="{background:ring}"><div><b>{{roll('nodes')}}</b><small>Entities</small></div></div><div class="legend dist"><button v-for="x in summary" :style="{'--tone':types[x.k][1]}" @click="go('entities');filter=x.k"><b></b>{{x.k}} <em>{{x.v}}</em></button></div></div>
+</section></div>
+<!--WORKSPACE-->
+<template v-if="page==='diamond'||page==='threads'">
+<div v-if="!active.events.length" class="card empty">No events in this case. <button v-if="!viewer" class="textlink" @click="openForm('Event')">Create an event</button></div>
+<section v-else-if="page==='diamond'&&threadMode==='Compare'&&second" class="card"><div class="cardtop"><h2>Compare events</h2><span class="flag">{{ev.axes.filter((id,i)=>sameRole(ev,second,i)).length}} shared vertices</span></div>
+<div class="tablewrap"><table class="compare"><thead><tr><th>Feature</th><th><select v-model="eventID" class="btn" aria-label="First event"><option v-for="e in active.events" :value="e.id">{{e.id}} · {{e.name}}</option></select></th>
+<th><select class="btn" :value="second.id" @change="comparison=$event.target.value" aria-label="Second event"><option v-for="e in active.events.filter(x=>x!==ev)" :value="e.id">{{e.id}} · {{e.name}}</option></select></th><th>Comparison</th></tr></thead>
+<tbody><tr v-for="([axis,icon,t],i) in axes"><td><span class="row" :style="{color:types[t][1]}"><i-c :n="icon"/>{{axis}}</span></td>
+<td v-for="e in [ev,second]"><button v-for="id in roleIDs(e,i)" class="textlink" @click="inspect('Entity',node(id))">{{node(id)?.name}}</button><span v-if="!roleIDs(e,i).length">Unknown</span></td>
+<td><span class="flag" :class="{'st0':sameRole(ev,second,i)}">{{!ev.axes[i]||!second.axes[i]?'Unknown':sameRole(ev,second,i)?'Shared':'Different'}}</span></td></tr>
+<tr><td>Phase</td><td v-for="e in [ev,second]">{{e.phase}}</td><td></td></tr><tr><td>Observed</td><td v-for="e in [ev,second]">{{e.date?fmt(e.date,true)+' · '+when(e.date):'日時不明'}}</td><td></td></tr>
+<tr><td>Source</td><td v-for="e in [ev,second]"><template v-if="e.source"><button class="textlink" v-for="id in e.sources||[e.source]" @click="evidence(id)">{{id}} <i-c n="ArrowUpRight"/></button></template><span v-else>—</span></td><td></td></tr></tbody></table></div></section>
+<div v-else-if="page==='diamond'" class="dash">
+<section class="card"><div class="cardtop"><label class="pick"><select v-model="eventID" aria-label="Event"><option v-for="e in active.events" :value="e.id">{{e.id}} · {{e.name}}</option></select><i-c n="ChevronDown"/></label>
+<div class="grow"></div><button class="iconbtn tonebutton" aria-label="Toggle canvas theme" title="Toggle canvas theme" @click="db.light=!db.light"><i-c :n="db.light?'Moon':'Sun'" :s="16"/></button><a class="btn" v-if="live" :href="pngURL(active,ev.id)" :download="ev.id+'.png'" title="WOLF Graph · No labels">PNG</a><button class="textlink" @click="go('graph',active)">Knowledge Graph <i-c n="ArrowUpRight"/></button></div>
+<div class="diamond darkfield" :class="{day:db.light,gridpaper:db.showGrid}">
+<!--CONTOURS-->
+<svg class="diagramlinks" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 15 L20 50L50 85L80 50Z M20 50H80" stroke="#aa9b83" stroke-width=".32" fill="#af795408"/></svg>
+<span class="diamark" aria-hidden="true"><i-c n="Diamond" :s="24"/></span><button v-for="([axis,icon,k],i) in axes" :disabled="viewer&&!ev.axes[i]" :title="roleText(ev,i)" :class="['axis','ax'+i,{unknown:!node(ev.axes[i])}]" :style="{'--tone':types[k][1]}" @click="ev.axes[i]?inspect('Entity',node(ev.axes[i])):openForm('Event',ev)">
+<span><i-c :n="icon" :s="16"/>{{axis}}</span><b>{{roleText(ev,i)}}</b><small>{{!ev.axes[i]?(viewer?'—':'Assign entity'):live?ev.claims[i].mark:i===0?'Inferred':'Linked entity'}}</small></button>
+</div>
+<div class="row pad border"><i-c n="CalendarDays"/>{{ev.date?fmt(ev.date,true)+' · '+when(ev.date):'日時不明'}}<div class="grow"></div><button class="btn" @click="go('threads',active)">Activity Threads <i-c n="ArrowRight"/></button></div></section>
+<section class="card"><div class="cardtop"><h2 class="row"><i-c n="Diamond"/>Event details</h2><button v-if="!viewer" class="iconbtn" aria-label="Edit event" @click="openForm('Event',ev)"><i-c n="Pencil"/></button></div>
+<div class="pad"><div class="eyebrow">{{ev.id}}</div><h3>{{ev.name}}</h3><p class="jp">{{ev.desc}}</p><hr><small>Phase</small><p>{{ev.phase}}</p>
+<template v-if="live">
+<template v-for="([role],i) in axes"><div v-if="roleIDs(ev,i).length>1"><small>{{role}}</small><button v-for="id in roleIDs(ev,i)" class="source" @click="inspect('Entity',node(id))">{{node(id)?.name}}</button></div></template>
+<div v-for="([role],i) in axes" v-show="ev.axes[i]&&ev.claims[i].reason"><small>{{role}} · {{ev.claims[i].mark}}</small><p>{{ev.claims[i].reason}}</p></div>
+<small>Source evidence · {{ev.sources.length}}</small>
+<button v-for="id in ev.sources" class="source" @click="evidence(id)"><i-c n="FileText"/><span>{{active.evidence.find(x=>x.id===id)?.title}}<small>{{axes.filter((a,i)=>ev.claims[i].sources.includes(id)).map(a=>a[0]).join(' · ')}}</small></span></button></template><template v-else><small>Source evidence</small><button v-if="ev.source" class="source" @click="evidence(ev.source)"><i-c n="FileText"/>{{active.evidence.find(x=>x.id===ev.source)?.title}}</button><p v-else>—</p></template>
+<hr><button class="btn stretch" v-if="live" @click="go('inference',active,'Overview',ev.id)"><i-c n="Waypoints"/>Inference <i-c n="ArrowRight"/></button><button class="btn stretch" @click="openCase(active)"><i-c n="FolderOpen"/>Open case</button></div></section></div>
+<!--THREADS-->
+</template>
+<!--INFERENCE-->
+<!--AUTOMATION-->
+<!--LIBRARY-->
+<!--ADMIN-->
+<!--MANAGEMENT-->
+</template>
+<footer>WOLF CTI Lab　 /　 <span v-if="live">{{db.me.ID==='local'?'Local · SQLite':'Shared · SQLite'}}{{viewer?' · Read only':''}}{{busy?' · Saving…':''}}</span><span v-else>{{storageOk?'Sample workspace · Local only':'Storage unavailable · Session only'}}</span></footer>
+</main></div>
+<div v-if="detail" class="veil sideveil" @click.self="clear">
+<section class="drawer" role="dialog" :aria-label="detail.label"><div class="cardtop"><div class="eyebrow">{{detail.label}}</div><button class="iconbtn" aria-label="Close" @click="clear"><i-c n="X"/></button></div>
+<div class="drawbody">
+<span class="code">{{dc.id}}　/　{{selected.id}}</span>
+<h2>{{selected.title||selected.name||selected.label}}</h2>
+<template v-if="detail.label==='Relationship'">
+<div class="row flexwrap"><button class="textlink" @click="inspect('Entity',byId(dc,selected.from),dc)">{{byId(dc,selected.from).name}}</button><i-c n="ArrowRight"/>
+<button class="textlink" @click="inspect('Entity',byId(dc,selected.to),dc)">{{byId(dc,selected.to).name}}</button></div>
+<p>{{selected.mark}}</p><p v-if="selected.reason">{{selected.reason}}</p></template>
+<p v-if="selected.type" class="row"><i-c :n="types[selected.type][0]"/>{{selected.type}}</p>
+<p v-if="selected.score!=null">Confidence　<strong>{{selected.score}}%</strong></p>
+<p v-if="selected.status" class="flag">{{selected.status}}</p>
+<p v-if="selected.note||selected.text" class="jp prose">{{selected.note||selected.text}}</p>
+<template v-if="detail.label==='Evidence'"><hr><small>Source</small><p style="overflow-wrap:anywhere">{{selected.source}}</p><template v-if="selected.provenance"><small>Provenance</small><p style="overflow-wrap:anywhere">{{selected.provenance}}</p></template></template>
+<template v-if="detail.label==='Relationship'&&selected.source"><hr><small>Evidence</small><button class="source" @click="evidence(selected.source,dc)"><i-c n="FileText"/>{{dc.evidence.find(e=>e.id===selected.source)?.title}}</button></template>
+<template v-if="detail.label==='Hypothesis'"><template v-for="[k,n] in [['support','Supporting evidence'],['counter','Counterevidence']]"><hr><small>{{n}} · {{selected[k].length}}</small><button v-for="id in selected[k]" class="source" @click="evidence(id,dc)">{{dc.evidence.find(e=>e.id===id)?.title}}</button></template></template>
+<template v-if="detail.label==='Entity'"><hr><small>Relationships</small>
+<button class="source" v-for="e in dc.edges.filter(r=>r.from===selected.id||r.to===selected.id)" @click="inspect('Relationship',e,dc)">{{byId(dc,e.from).name}}　{{e.label}} → {{byId(dc,e.to).name}}</button></template>
+<template v-if="detail.label==='Technique'"><p>{{selected.tactic}}</p><small>Linked entity</small><button v-if="byId(dc,selected.link)" class="source" @click="inspect('Entity',byId(dc,selected.link),dc)">{{byId(dc,selected.link).name}}</button><p v-else>No linked entities</p></template>
+</div><div class="pad row flexwrap border">
+<button class="btn" v-if="!viewer&&detail.label!=='Technique'" @click="openForm(detail.label,selected,dc)"><i-c n="Pencil"/>Edit</button>
+<button class="btn primary" v-if="detail.label==='Entity'" @click="focusNode(selected,dc)">Focus in graph</button>
+<button v-else class="btn primary" @click="openCase(dc)">Open case</button>
+<button class="iconbtn" @click="exportJSON(selected,selected.id)" aria-label="Download"><i-c n="Download"/></button>
+</div></section></div>
+<div v-if="modal" class="veil" @click.self="clear"><section class="dialog" role="dialog" :aria-label="modal">
+<div class="cardtop"><h2>{{modal==='Search'?'Search workspace':modal==='Reset'?'Reset sample data?':(editIndex?'Edit ':'New ')+modal.toLowerCase()}}</h2><button class="iconbtn" @click="clear" aria-label="Close"><i-c n="X"/></button></div>
+<template v-if="modal==='Search'"><div class="pad"><label class="find"><i-c n="Search"/><input id="searchAll" placeholder="Cases, entities, evidence, pages…" v-model="search" @keydown.enter="searchResults[0]?.action()"></label></div><div class="results">
+<button v-for="r in searchResults" @click="r.action()" class="log"><i-c :n="r.icon"/><span>{{r.title}}<small>{{r.tag}}</small></span><div class="grow"></div><i-c n="CornerDownLeft" :s="14"/></button><div v-if="!searchResults.length" class="empty">No results</div></div></template>
+<div class="pad" v-else-if="modal==='Reset'"><p class="jp">このブラウザで追加・変更したモックのデータを破棄します。</p><div class="row"><button class="btn" @click="clear">Cancel</button><button class="btn primary" @click="restore">Reset</button></div></div>
+<form v-else @submit.prevent="submit">
+<div class="formbody">
+<label v-if="modal!=='Case'&&inLibrary&&!editIndex">Case<select v-model="form.caseID" @change="form.support=[];form.counter=[]"><option v-for="c in db.cases" :value="c.id">{{c.id}} · {{c.name}}</option></select></label>
+<label v-if="['Case','Entity','Event'].includes(modal)">Name<input required maxlength="80" v-model="form.name" placeholder="Enter name"></label>
+<label v-if="['Report','Evidence','Hypothesis'].includes(modal)">Title<input required maxlength="120" v-model="form.title"></label>
+<template v-if="modal==='Case'"><div class="two"><label>Owner<select v-model="form.owner"><option v-for="(p,i) in profiles" :value="i">{{p[1]}}</option></select></label><label>Status<select v-model="form.status"><option v-for="(s,i) in statusList" :value="i">{{s}}</option></select></label></div></template>
+<label v-if="modal==='Entity'">Type<select v-model="form.type"><option v-for="t in Object.keys(types)">{{t}}</option></select></label>
+<label v-if="live&&modal==='Entity'">Aliases · 1 per line<textarea rows="2" v-model="form.aliases"></textarea></label>
+<label v-if="['Case','Entity'].includes(modal)">Notes<textarea rows="4" v-model="form.note"></textarea></label>
+<template v-if="modal==='Relationship'">
+<div class="two"><label v-for="k in ['from','to']">{{k==='from'?'Source':'Target'}}<select required v-model="form[k]"><option value="">Choose entity</option><option v-for="n in formCase.nodes" :value="n.id">{{n.name}}</option></select></label></div>
+<label>Relationship<input required maxlength="40" v-model="form.label"></label><label>Assessment<select v-model="form.mark"><option v-for="s in marks">{{s}}</option></select></label></template>
+<template v-if="modal==='Event'"><div class="two"><label>Time<input type="datetime-local" step="1" v-model="form.date" :required="!live"></label><label>Phase<input required v-model="form.phase"></label></div>
+<div class="two" v-if="live" v-for="pair in [['Result','Direction'],['Methodology','Resources']]"><label v-for="slot in pair">{{slot}}<input v-model="form[slot]"></label></div>
+<template v-if="live">
+<div class="vertexform" v-for="([role],i) in axes">
+<label>{{role}}<select v-model="form.axes[i]" :disabled="form.claims[i].multiple"><option value="">Unknown</option><option v-for="n in formCase.nodes" :value="n.id">{{n.name}}</option></select></label>
+<small v-if="form.claims[i].multiple">Multiple entries · Edit this feature via CLI</small>
+<template v-else-if="form.axes[i]"><div class="two">
+<label>Assessment<select v-model="form.claims[i].mark"><option v-for="s in marks">{{s}}</option></select></label>
+<label>Evidence<select v-model="form.claims[i].source"><option value="">None</option><option v-for="e in formCase.evidence" :value="e.id">{{e.title}}</option></select></label></div>
+<label v-if="form.claims[i].mark!=='Observed'||form.claims[i].reason">Reason<input v-model="form.claims[i].reason"></label>
+</template></div></template>
+<div v-else class="two"><label v-for="([role],i) in axes">{{role}}<select v-model="form.axes[i]"><option value="">Unknown</option><option v-for="n in formCase.nodes" :value="n.id">{{n.name}}</option></select></label></div>
+<label>Description<textarea rows="3" v-model="form.desc"></textarea></label></template>
+<label v-if="live&&modal==='Relationship'&&(form.mark!=='Observed'||form.reason)">Reason<input v-model="form.reason"></label>
+<label v-if="!live&&modal==='Event'||modal==='Relationship'">Evidence{{form.multiple?' · Multiple sources (CLI)':''}}<select :disabled="form.multiple" v-model="form.source"><option value="">None</option><option v-for="e in formCase.evidence" :value="e.id">{{e.title}}</option></select></label>
+<label v-if="modal==='Relationship'||modal==='Entity'">Confidence · {{form.score==null?'—':form.score+'%'}}<input type="range" min="0" max="100" v-model.number="form.score"></label>
+<label v-if="modal==='Evidence'">Source<input v-model="form.source" required placeholder="Document / Section"></label>
+<label v-if="['Evidence','Report','Hypothesis'].includes(modal)">{{modal==='Evidence'?'Excerpt':'Content'}}<textarea rows="6" required v-model="form.text"></textarea></label>
+<label v-if="modal==='Report'||modal==='Hypothesis'">Status<select v-model="form.status"><option v-for="s in modal==='Report'?['Draft','Reviewed']:['Open','Supported','Rejected']">{{s}}</option></select></label>
+<template v-if="modal==='Hypothesis'"><div v-for="k in ['support','counter']">{{k==='support'?'Supporting evidence':'Counterevidence'}}<label class="tick" v-for="e in formCase.evidence"><input type="checkbox" v-model="form[k]" :value="e.id">{{e.title}}</label></div></template>
+<p v-if="error" class="error">{{error}}</p>
+</div><div class="cardtop border"><div class="grow"></div><button type="button" class="btn" @click="clear">Cancel</button><button type="submit" class="btn primary">{{editIndex?'Save changes':'Create '+modal.toLowerCase()}}</button></div>
+</form></section></div>
+<div class="toast" v-if="toast" role="status"><i-c n="CheckCircle2"/>{{toast}}</div>
+</div>

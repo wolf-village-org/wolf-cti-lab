@@ -1,0 +1,89 @@
+<template v-if="page==='inference'&&ix">
+<section v-if="!active.events.length" class="card void"><i-c n="Diamond" :s="30"/><h2>イベントがありません</h2><button v-if="!viewer" class="btn" @click="openForm('Event')">New event</button></section>
+<div v-else-if="ix.first" class="ixgrid">
+<div class="col ixleft">
+<section class="card ixpanel">
+<div class="ixcontrols">
+<label><span class="caption">Event</span><select class="btn" v-model="ix.left" aria-label="First event" @change="ix.changeEvent()"><option v-for="e in active.events" :value="e.id">{{e.id}} · {{e.name}}</option></select></label>
+<label v-if="ix.paired"><span class="caption">Compare with</span><select class="btn" v-model="ix.right" aria-label="Second event"><option v-for="e in active.events.filter(e=>e.id!==ix.left)" :value="e.id">{{e.id}} · {{e.name}}</option></select></label>
+</div>
+<div class="ixcanvas darkfield" :class="{day:db.light,gridpaper:db.showGrid}">
+<!--CONTOURS-->
+<div class="row ixbar">
+<div class="pills"><button :aria-pressed="ix.view==='diamond'" @click="ix.view='diamond'"><i-c n="Diamond" :s="15"/>Diamond Model</button><button v-if="ix.paired" :aria-pressed="ix.view==='compare'" @click="ix.view='compare'"><i-c n="Columns2" :s="15"/>Compare</button></div>
+<div class="grow"></div>
+<button class="iconbtn" aria-label="Toggle canvas theme" @click="db.light=!db.light"><i-c :n="db.light?'Moon':'Sun'"/></button>
+<button class="iconbtn" aria-label="Open graph" @click="go('graph',active)"><i-c n="Network"/></button>
+</div>
+<div class="ixpairs" v-if="ix.view==='compare'&&ix.other">
+<div class="ixheads"><b>{{ix.left}}</b><b>{{ix.right}}</b></div>
+<button v-for="([role,icon],i) in axes" class="ixpair" :class="'ax'+i" :aria-pressed="ix.axis===i" @click="ix.selectAxis(i)">
+<span class="rolehead"><i-c :n="icon" :s="16"/>{{role}}</span>
+<span class="ixrow">
+<span><b>{{ix.names(ix.first,i)}}</b><small>{{ix.first.members[i].length?ix.first.claims[i].mark:'—'}}</small></span>
+<i-c :n="!ix.result?.Known.includes(role)?'CircleHelp':sameRole(ix.first,ix.other,i)?'Equal':'EqualNot'" :s="18"/>
+<span><b>{{ix.names(ix.other,i)}}</b><small>{{ix.other.members[i].length?ix.other.claims[i].mark:'—'}}</small></span>
+</span></button>
+</div>
+<div class="diamond darkfield ixdiamond" :class="{day:db.light}" v-else>
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" class="diagramlinks"><path d="M50 15L20 50L50 85L80 50Z M20 50H80" fill="none"/></svg>
+<span class="diamark"><i-c n="Diamond" :s="24"/></span>
+<button v-for="([role,icon],i) in axes" :class="['axis','ax'+i]" :aria-pressed="ix.mode!=='thread'&&ix.axis===i" @click="ix.mode==='thread'?inspect('Entity',node(ix.first.axes[i])):ix.selectAxis(i)">
+<span><i-c :n="icon" :s="16"/>{{role}}</span><b>{{ix.names(ix.first,i)}}</b><small>{{ix.first.members[i].length?ix.first.claims[i].mark:'—'}}</small></button>
+</div></div>
+<div class="footrow row flexwrap">
+<span class="row" v-if="ix.paired&&ix.result"><i-c n="Layers" :s="16"/>一致 {{ix.result.Matches}} / {{ix.result.Dimensions}}　比較可能 {{ix.result.Known.length}}</span>
+<span v-else class="sid">{{ix.left}} · {{ix.first.phase}}</span>
+<div class="grow"></div><button class="textlink" @click="go('diamond',active,'Overview',ix.left)">Event details <i-c n="ArrowUpRight" :s="15"/></button>
+</div>
+</section>
+</div>
+<aside class="card ixside">
+<div class="inset">
+<h2 class="row"><i-c n="Waypoints"/>Assessment<span class="grow"></span><small>Diamond · v1</small></h2>
+<div class="pills ixmodes"><button v-for="[key,label] in [['match','Compare'],['feature','Entity'],['thread','Thread'],['group','Group']]" :disabled="(['match','group'].includes(key)&&active.events.length<2)||(key==='feature'&&!active.nodes.length)" :aria-pressed="ix.mode===key" @click="ix.setMode(key)">{{label}}</button></div>
+<template v-if="ix.mode!=='thread'">
+<select v-model="ix.axis" @change="ix.selectAxis(ix.axis)" class="btn ixselect" aria-label="Role"><option v-for="([name],i) in axes" :value="i">{{name}}</option></select>
+<select v-if="ix.mode==='feature'" v-model="ix.target" class="btn ixselect" aria-label="Entity"><option v-for="n in active.nodes" :value="n.id">{{n.name}} · {{n.id}}</option></select>
+<div class="proposal" v-if="ix.mode==='group'"><label>提案の確信度<input type="number" min="0" max="100" v-model.number="ix.confidence"></label><label>基準値<input type="number" min="0" max="100" v-model.number="ix.threshold"></label></div>
+</template>
+<div class="ixquestion">{{ix.prompt}}</div>
+<div aria-live="polite" aria-atomic="true" class="ixanswer" :class="ix.tone">
+<template v-if="ix.result"><strong><i-c :n="ix.tone==='necessary'?'CircleCheck':ix.tone==='refuted'?'CircleMinus':ix.tone==='inconsistent'?'CircleAlert':'CircleHelp'" :s="23"/>{{ix.verdict}}</strong><p>{{ix.explanation}}</p></template>
+<p v-else>{{ix.error||(ix.loading?'計算中…':'')}}</p>
+</div>
+</div>
+<div v-if="ix.mode!=='thread'" class="inset ixsection">
+<h2 class="row"><i-c n="Files"/>Evidence<span class="grow"></span><button class="textlink" @click="ix.inferred=false;ix.excluded=[]"><i-c n="RotateCcw" :s="14"/>Reset</button></h2>
+<button class="ixswitch row" role="switch" :aria-checked="ix.inferred" @click="ix.inferred=!ix.inferred">根拠のある推定を含める<span class="grow"></span><span class="switch" :class="{enabled:ix.inferred}"></span></button>
+<div class="ixsource row" v-for="s in ix.sources">
+<button @click="evidence(s.id)"><small class="row">{{s.id}} <i-c n="ArrowUpRight" :s="12"/></small>{{s.title}}</button><span class="grow"></span>
+<button role="switch" class="ixinclude" :aria-label="'Include '+s.id" :aria-checked="!ix.excluded.includes(s.id)" @click="ix.excluded=ix.excluded.includes(s.id)?ix.excluded.filter(id=>id!==s.id):ix.excluded.concat(s.id)"><span class="switch" :class="{enabled:!ix.excluded.includes(s.id)}"></span></button>
+</div>
+<p class="copy" v-if="!ix.sources.length">この項目に紐づく根拠がありません。</p>
+<details class="ixmethod" v-if="ix.changes.length||ix.historyError">
+<summary>自動判定の履歴　{{ix.changes.length}}</summary>
+<p v-if="ix.historyError">{{ix.historyError}}</p>
+<p v-else>根拠を除外する前の標準条件</p>
+<p v-for="v in ix.changes">Rev. {{v.rev}}　Observed only　<b>{{v.observed}}</b>　+ Inferred　<b>{{v.expanded}}</b></p>
+</details>
+<details class="ixmethod"><summary>判定条件</summary><p>選択した項目の登録IDを比較します。必要な根拠を1つでも外した記録、仮説、欠測は判定を保留します。名前だけでは同じ対象とみなしません。</p><p v-if="ix.paired">一致数は4項目を各1点で数え、欠測は加点しません。</p><p v-if="ix.mode==='group'">最初の事象を基準にした分類案です。確信度と基準値は手入力で、初期値は例示です。保存済みの活動群は変更しません。</p><p>採用した根拠　{{ix.result?.Sources.join(' · ')||'—'}}</p></details>
+</div>
+<div v-else class="inset ixsection">
+<h2 class="row"><i-c n="GitBranch"/>Occurrence sets</h2>
+<p class="ixhint">発生条件を指定すると、両立する組み合わせを再計算します。時系列から因果関係は補いません。</p>
+<template v-if="active.events.length<=16">
+<label class="ixstate row" v-for="(e,i) in active.events">{{e.id}} · {{e.name}}<span class="grow"></span><select class="btn" v-model="ix.conditions[i]" :aria-label="'Condition '+e.id"><option value="any">指定なし</option><option value="yes">発生</option><option value="no">不発生</option></select></label>
+<details class="ixmethod" v-if="active.events.length>1"><summary>先行条件　{{ix.rules.length}}</summary>
+<p>後続イベントが発生するには、必須の先行イベントすべてと、代替候補があればそのうち1件以上が必要です。</p>
+<div class="ixrule row"><select class="btn" v-model="ix.from" aria-label="Parent"><option v-for="e in active.events">{{e.id}}</option></select> → <select class="btn" v-model="ix.to" aria-label="Child"><option v-for="e in active.events">{{e.id}}</option></select></div>
+<div class="ixrule row"><select class="btn" v-model="ix.relation" aria-label="Requirement"><option value="required">必須</option><option value="alternative">代替</option></select><button class="btn" :disabled="ix.from===ix.to" @click="ix.addRule()">追加</button></div>
+<div class="row" v-for="(g,i) in ix.rules">{{g.From}} → {{g.To}} · {{g.Mode}}<button class="iconbtn" aria-label="Remove rule" @click="ix.rules.splice(i,1)"><i-c n="X"/></button></div>
+</details>
+<div class="ixwitness" v-if="ix.result">
+<b>両立する候補　{{ix.result.Candidates}}</b>
+<div v-for="key in ['Yes','No']"><span v-if="ix.result[key]">{{key}} の例　{{ix.result[key].join(' · ')||'∅'}}</span></div></div>
+</template>
+</div>
+</aside></div>
+</template>

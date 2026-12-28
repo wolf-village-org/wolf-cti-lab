@@ -1,0 +1,139 @@
+// No network calls. Never print rejected content, addresses, URLs or Git arguments.
+'use strict'
+const fs=require('node:fs'), crypto=require('node:crypto')
+const {spawnSync}=require('node:child_process')
+const git=(args,input)=>{
+ const r=spawnSync('git',args,{input,env:{...process.env,GIT_NO_REPLACE_OBJECTS:'1',GIT_NO_LAZY_FETCH:'1'},maxBuffer:64*1024*1024})
+ if(r.status!==0||r.error)stop('Git data unavailable or too large. Check repository, identity and complete history.')
+ return r.stdout
+}
+function stop(msg){console.error('WOLF publication blocked. '+msg);process.exit(1)}
+const binary=new Map([
+ ['packages/wolf-graph/wolf.wasm','fef1e0ff1ab6ecaf9d8cfb82e603709b1fd56010ddc8f0e43a359c684e086a67'],
+ ['docs/mock-src/type/WOLF-Brush.woff2','fb3870c6af65c6c6243cf4db04fa747cb544997b9326e99f429881a612a4e5c6']
+])
+const paths=[
+ /^(?:[a-z][\w-]*\.go|go\.(?:mod|sum)|README\.md|SECURITY\.md|LICENSE|(?:test-local|start|stop)\.ps1|\.gitignore|\.gitattributes)$/,
+ /^\.githooks\/(?:pre-commit|pre-merge-commit|pre-applypatch|commit-msg|pre-push)$/,
+ /^(?:\.github\/workflows\/verify\.yml|tools\/(?:git-guard|test-guard)\.cjs|cmd\/wolf\/[a-z][\w-]*\.go)$/,
+ /^deploy\/(?:README\.md|package\.sh|wolf-lab\.service|wolf-cti\.env\.example)$/,
+ /^examples\/(?:tutorial\.json|case\.json|intel-sample\.csv)$/,
+ /^docs\/mock-src\/(?:(?:admin|api|app|fixtures|graph|intel|feeds|article)\.(?:js|css|html)|(?:automation|inference)\.(?:css|html|js)|(?:canvas|contours|library|management|threads|workspace)\.html|pages\.css|(?:build|test|test-live|test-intel|test-article|test-inference|test-automation)\.cjs|package(?:-lock)?\.json|type\/make\.py)$/,
+ /^packages\/diamond\/(?:engine\.go|engine_test\.go|Reference\.lean|reference\.js|demo\.html|README\.md|AUTOMATION\.md)$/,
+ /^packages\/wolf-graph\/(?:graph\.blood|graph\.go|index\.ts|package\.blood|package\.json|test\.mjs)$/
+]
+const publicHosts=new Set(('api.github.com github.com docs.github.com raw.githubusercontent.com registry.npmjs.org opencollective.com tidelift.com www.w3.org www.apache.org www.raspberrypi.com developers.cloudflare.com www.jpcert.or.jp feeds.feedburner.com epss.empiricalsecurity.com www.cisa.gov api.first.org cloud.google.com attack.mitre.org go.dev git-scm.com cheatsheetseries.owasp.org').split(' '))
+const noreply=/^(?:[0-9]+\+)?[a-zA-Z0-9-]+@users\.noreply\.github\.com$/i
+const secretRules=[
+ /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/,
+ /\b(?:gh[pousr]_[\w]{18,}|github_pat_[\w]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{32,}|xox[baprs]-[\w-]{10,}|sk-(?:proj-|ant-)?[\w-]{16,}|glpat-[\w-]{16,}|npm_[\w-]{25,}|(?:sk|rk)_live_[\w]{12,}|eyJ[\w-]{8,}\.[\w-]{6,}\.[\w-]{6,})/,
+ /\bBearer\s+[a-z0-9._~+\/=-]{12,}/i,
+ /(?:^|[^a-z0-9])(?:[a-z0-9]+[_-])*(?:api[-_]?key|password|passwd|access[-_]?key|secret|secret[-_]?key|token|auth[-_]?key|client[-_]?secret)["']?\s*(?::?=|:)\s*["'\x60]?[a-z0-9+._\/=-]{8,}(?![a-z0-9+._\/(=-])/i,
+ /[a-z][\w+.-]*:\/\/[^\s/]+:[^\s/]+@/i,
+ /(?:[?&](?:key|code|token|secret|sig|signature|access_token|api_key)=)[^&\s"']{8,}/i,
+ /(?:\\Users\\|\/Users\/|\/home\/|\/mnt\/[a-z]\/Users\/)[a-z0-9._-]+[\\/]/i
+]
+function inspect(text,where){
+ const mail=text.match(/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi)||[]
+ if(mail.some(x=>!noreply.test(x)))stop(where+' contains an email address.')
+ for(const [i,r] of secretRules.entries())if(r.test(text))stop(where+' has a possible credential or private path (rule '+(i+1)+').')
+ for(const [,host] of text.matchAll(/\b(?:https?|wss?|s?ftp):\/\/([a-z0-9._-]+|\[[\da-f:]+\])/gi)){
+  const h=host.toLowerCase()
+  if(!publicHosts.has(h)&&h!=='127.0.0.1'&&!/(?:^|\.)example\.(?:org|com|net)$|\.(?:example|invalid)$/.test(h))stop(where+' refers to an unapproved network host.')
+ }
+}
+function checkIdentity(meta,where){
+ const m=meta.match(/<([^<>]*)> \d+ [+-]\d{4}$/)
+ if(!m||!noreply.test(m[1]))stop(where+' requires a GitHub noreply email for author, committer and tagger.')
+ inspect(meta,where)
+}
+function localIdentity(){
+ for(const key of ['GIT_AUTHOR_IDENT','GIT_COMMITTER_IDENT'])checkIdentity(git(['var',key]).toString().trim(),'Local Git identity')
+}
+const visited=new Set(),objects=new Set()
+function tree(rev){
+ if(visited.has(rev))return
+ visited.add(rev)
+ const entries=git(rev?['ls-tree','-rz',rev]:['ls-files','--stage','-z']).toString().split('\0').filter(Boolean)
+ const list=[]
+ for(const row of entries){
+  const m=row.match(/^100(?:644|755) (?:blob )?([a-f0-9]{40,64})(?: 0)?\t([^\r\n\t]+)$/)
+  if(!m)stop('Unmerged file, symlink or submodule.')
+  const [,oid,name]=m
+  if(!paths.some(r=>r.test(name))&&!binary.has(name))stop('File outside the public source allowlist. Review git status.')
+  if(/(?:^|[-_.\/])(?:credentials?|private|secrets?|tokens?|backup|apikey|password)(?:[-_.\/]|$)/i.test(name))stop('Private filename.')
+  const key=oid+'/'+name
+  if(objects.has(key))continue
+  objects.add(key);list.push([oid,name])
+ }
+ if(!list.length)return
+ const buf=git(['cat-file','--batch'],list.map(([oid])=>oid+'\n').join(''))
+ let pos=0
+ for(const [oid,name] of list){
+  const end=buf.indexOf(10,pos),[hash,kind,len]=buf.subarray(pos,end).toString().split(' ')
+  if(end<0||hash!==oid||kind!=='blob'||!Number.isSafeInteger(+len)||+len>2000000)stop('Invalid or oversized public file.')
+  const b=buf.subarray(end+1,end+1+Number(len));pos=end+2+Number(len)
+  if(binary.has(name)){
+   if(crypto.createHash('sha256').update(b).digest('hex')!==binary.get(name))stop('Unreviewed binary.')
+  }else{
+   if(b.includes(0)||!require('node:buffer').isUtf8(b))stop('Unreviewed binary or encoding.')
+   inspect(b.toString(),name)
+  }
+ }
+}
+function history(tips){
+ if(!tips.length)return
+ if(git(['rev-parse','--is-shallow-repository']).toString().trim()!=='false')stop('Complete history required.')
+ for(const rev of tips){
+  if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(rev))stop('Unexpected revision.')
+  let sha=rev
+  while(git(['cat-file','-t',sha]).toString().trim()==='tag'){
+   const tag=git(['cat-file','tag',sha]).toString()
+   inspect(tag,'Annotated tag')
+   checkIdentity(tag.split('\n').find(l=>l.startsWith('tagger '))||'','Tag')
+   sha=tag.match(/^object ([a-f0-9]+)\n/)[1]
+  }
+  if(git(['cat-file','-t',sha]).toString().trim()!=='commit')stop('Only commits and tags of commits may be pushed.')
+ }
+ const revs=git(['rev-list','--stdin'],tips.join('\n')+'\n').toString().trim().split('\n').filter(Boolean)
+ for(const sha of revs){
+  const body=git(['cat-file','commit',sha]).toString()
+  const headers=body.split('\n\n')[0].split('\n')
+  for(const field of ['author ','committer '])checkIdentity(headers.find(x=>x.startsWith(field))||'','Commit '+sha.slice(0,10))
+  inspect(body,'Commit '+sha.slice(0,10))
+  tree(headers[0].split(' ')[1])
+ }
+ console.log('Verified '+revs.length+' commits including historical snapshots.')
+}
+function main(){
+ switch(process.argv[2]){
+ case 'install':
+  if(git(['rev-parse','--show-prefix']).toString().trim()||!fs.existsSync('.githooks/pre-push'))stop('Run from the WOLF repository root.')
+  git(['config','--local','core.hooksPath','.githooks'])
+  git(['config','--local','user.useConfigOnly','true'])
+  for(const name of fs.readdirSync('.githooks'))fs.chmodSync('.githooks/'+name,0o755)
+  break
+ case 'staged':localIdentity();tree('');break
+ case 'index':tree('');break
+ case 'message':inspect(fs.readFileSync(process.argv[3],'utf8'),'Commit message');break
+ case 'push':{
+  const tips=[]
+  for(const line of fs.readFileSync(0,'utf8').trim().split('\n').filter(Boolean)){
+   const [src,oid,dest]=line.split(' ')
+   if(!oid||!dest)stop('Invalid push.')
+   if(/^0+$/.test(oid))continue
+   inspect(src+' '+dest,'Git ref')
+   tips.push(oid)
+  }
+  history(tips);break
+ }
+ case 'history':{
+  const lines=git(['for-each-ref','--format=%(objectname) %(refname)']).toString().split('\n').filter(Boolean)
+  inspect(lines.join('\n'),'Git refs')
+  history([...new Set([...lines.map(x=>x.split(' ')[0]),git(['rev-parse','--verify','HEAD']).toString().trim()])])
+  break
+ }
+ default:stop('Specify install, staged, index, message, push or history.')
+ }
+}
+try{main()}catch{stop('Inspection failed. Nothing was approved.')}

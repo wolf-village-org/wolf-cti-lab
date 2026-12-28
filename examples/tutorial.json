@@ -1,0 +1,34 @@
+{
+  "ID": "training",
+  "Title": "演習 · Winter Invoice",
+  "Status": "investigating",
+  "Assignee": "local",
+  "Notes": "架空の調査ケースです。Diamond Model の Compare で2件の事象を比較し、共通点と未確認の項目を区別してみましょう。ドメインの一致だけで同じ攻撃者による活動とは断定できません。",
+  "Evidence": [
+    {"ID":"EV-01","Title":"請求書メールの受信","Source":"演習用メール記録 §1","Date":"2026-12-01T00:00:00Z","Excerpt":"架空の青葉商事の経理部で、請求書の確認を促すメールを受信した。本文には billing.example.org へのリンクがある。クリックの有無は不明。"},
+    {"ID":"EV-02","Title":"接続先の照合","Source":"演習用の通信記録 §2","Date":"2026-12-02T03:00:00Z","Excerpt":"青葉商事の営業部の端末で Doc Viewer から billing.example.org への通信を観測した。初日のメールとの因果関係は不明。"},
+    {"ID":"EV-03","Title":"共有サービスの可能性","Source":"演習用サービス台帳 §3","Date":"2026-12-02T04:00:00Z","Excerpt":"このドメインは複数の利用者が共有する請求書配信サービスとしても登録されている。"}
+  ],
+  "Entities": [
+    {"ID":"domain","Kind":"domain","Name":"billing.example.org","Position":{"X":354,"Y":152}},
+    {"ID":"lure","Kind":"attack-pattern","Name":"Invoice lure","Position":{"X":140,"Y":63}},
+    {"ID":"app","Kind":"tool","Name":"Doc Viewer","Position":{"X":574,"Y":63}},
+    {"ID":"finance","Kind":"victim","Name":"青葉商事 · 経理部","Position":{"X":140,"Y":242}},
+    {"ID":"sales","Kind":"victim","Name":"青葉商事 · 営業部","Position":{"X":574,"Y":242}}
+  ],
+  "Relationships": [
+    {"ID":"R1","From":"lure","To":"domain","Type":"links to","Kind":"observed","Evidence":["EV-01"]},
+    {"ID":"R2","From":"lure","To":"finance","Type":"targets","Kind":"observed","Evidence":["EV-01"]},
+    {"ID":"R3","From":"app","To":"domain","Type":"contacts","Kind":"observed","Evidence":["EV-02"]},
+    {"ID":"R4","From":"sales","To":"app","Type":"uses","Kind":"observed","Evidence":["EV-02"]}
+  ],
+  "Events": [
+    {"ID":"E01","Name":"Invoice delivery","Timestamp":"2026-12-01T00:00:00Z","Phase":"Delivery","Description":"経理部で請求書メールを受信した。送信者の帰属は不明。",
+     "Adversary":{"Kind":"unknown"},"Capability":{"Kind":"observed","Entities":["lure"],"Evidence":["EV-01"]},
+     "Infrastructure":{"Kind":"observed","Entities":["domain"],"Evidence":["EV-01"]},"Victim":{"Kind":"observed","Entities":["finance"],"Evidence":["EV-01"]}},
+    {"ID":"E02","Name":"Network observation","Timestamp":"2026-12-02T03:00:00Z","Phase":"Observation","Description":"同じドメインへの接続を別部門で確認した。先のメールとの関連は未確認。",
+     "Adversary":{"Kind":"unknown"},"Capability":{"Kind":"observed","Entities":["app"],"Evidence":["EV-02"]},
+     "Infrastructure":{"Kind":"observed","Entities":["domain"],"Evidence":["EV-02"]},"Victim":{"Kind":"observed","Entities":["sales"],"Evidence":["EV-02"]}}
+  ],
+  "Hypotheses":[{"ID":"H1","Title":"2件は関連しているか","Statement":"メールの受信と翌日の通信は同じ活動に由来する可能性がある。別の利用者による通信の可能性を検討する。","Status":"open","Support":["EV-01","EV-02"],"Counter":["EV-03"]}]
+}

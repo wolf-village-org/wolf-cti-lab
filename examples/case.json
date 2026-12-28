@@ -1,0 +1,121 @@
+{
+  "ID": "demo",
+  "Title": "演習：請求書メール",
+  "Status": "investigating",
+  "Evidence": [
+    {
+      "ID": "src1",
+      "Source": "架空の受信記録 §1",
+      "Excerpt": "経理部向けのメールにリンクを確認"
+    }
+  ],
+  "Entities": [
+    {
+      "ID": "org",
+      "Kind": "organization",
+      "Name": "架空商事 経理部"
+    },
+    {
+      "ID": "url",
+      "Kind": "domain",
+      "Name": "billing.example.org"
+    },
+    {
+      "ID": "cap",
+      "Kind": "attack-pattern",
+      "Name": "請求書を装うメール"
+    }
+  ],
+  "Relationships": [
+    {
+      "ID": "r1",
+      "From": "cap",
+      "To": "org",
+      "Type": "targets",
+      "Kind": "observed",
+      "Evidence": [
+        "src1"
+      ],
+      "Confidence": 85
+    },
+    {
+      "ID": "r2",
+      "From": "cap",
+      "To": "url",
+      "Type": "uses",
+      "Kind": "observed",
+      "Evidence": [
+        "src1"
+      ]
+    }
+  ],
+  "Events": [
+    {
+      "ID": "e1",
+      "Name": "メール受信",
+      "Timestamp": "2026-12-01T00:00:00Z",
+      "Phase": "delivery",
+      "Adversary": {
+        "Kind": "unknown"
+      },
+      "Infrastructure": {
+        "Kind": "observed",
+        "Entities": [
+          "url"
+        ],
+        "Evidence": [
+          "src1"
+        ]
+      },
+      "Capability": {
+        "Kind": "observed",
+        "Entities": [
+          "cap"
+        ],
+        "Evidence": [
+          "src1"
+        ]
+      },
+      "Victim": {
+        "Kind": "observed",
+        "Entities": [
+          "org"
+        ],
+        "Evidence": [
+          "src1"
+        ]
+      }
+    }
+  ],
+  "Threads": [
+    {
+      "ID": "t1",
+      "Name": "初期観測",
+      "Events": [
+        "e1"
+      ],
+      "Kind": "observed",
+      "Evidence": [
+        "src1"
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "ID": "g1",
+      "Name": "請求書関連の調査",
+      "Threads": [
+        "t1"
+      ],
+      "Kind": "hypothesis",
+      "Reason": "類似事象の追加待ち"
+    }
+  ],
+  "Hypotheses": [
+    {
+      "ID": "h1",
+      "Statement": "他部門も対象だった可能性",
+      "Status": "open"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+<div class="graphframe darkfield" :class="{day:db.light,sparse:active.nodes.length<=4,gridpaper:db.showGrid,full:page==='graph'}">
+<!--CONTOURS-->
+<svg class="map" viewBox="0 0 716 328" @pointerdown="begin($event,null)" @pointermove="move" @pointerup="stop" @pointercancel="cancelDrag" @wheel.prevent="zoom($event.deltaY>0?-1:1)" aria-label="Case knowledge graph" ref="map">
+<defs>
+ <marker id="arrow" viewBox="0 0 8 8" refX="7.3" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#9b9182"/></marker>
+ <marker id="redarrow" viewBox="0 0 8 8" refX="7.3" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#a54a32"/></marker>
+</defs>
+<g :transform="'translate('+(358+pan.x)+' '+(164+pan.y)+') scale('+scale+') translate(-358 -164)'">
+<g v-for="e in plotted" :key="e.id" :class="['linkline',{hot:hover===e.from||hover===e.to||detail?.item?.id===e.id,dim:hover&&hover!==e.from&&hover!==e.to}]" @pointerdown.stop @click="inspect('Relationship',e)">
+ <title>{{node(e.from)?.name}} — {{e.label}} → {{node(e.to)?.name}}</title>
+ <path :d="e.path" class="edge" :stroke-dasharray="e.mark==='Observed'?'':e.mark==='Hypothesis'?'2 5':'6 4'"/>
+ <path :d="e.path" stroke="transparent" stroke-width="13" fill="none"/>
+ <g v-if="db.showLabels && (live&&plotted.length<9||page==='graph'||['R0','R1','R3','R4','R5','R10','R14'].includes(e.id))" :transform="'translate('+e.mx+' '+e.my+')'" class="edge-label">
+ <rect :x="-Math.min(e.label.length,16)*2.75-4" y="-7" :width="Math.min(e.label.length,16)*5.5+8" height="14" rx="4"/>
+ <text y="3.5">{{short(e.label,16)}}</text></g>
+</g>
+<g v-for="n in visibleNodes" :key="n.id" tabindex="0" role="button" :aria-label="n.name" @keydown.enter.prevent="inspect('Entity',n)" :class="['vertex',{high:n.y<90,dim:hover&&hover!==n.id&&!neighbors.has(n.id)}]" :transform="'translate('+n.x+' '+n.y+')'" :style="{color:types[n.type][1]}" @pointerdown.stop="begin($event,n)" @pointerenter="hover=n.id" @pointerleave="hover=''" >
+ <title>{{n.type}} · {{n.name}}</title>
+ <circle :r="radius(n)+5" class="haloring" :class="{center:n.type==='Threat Actor'}"/>
+ <circle :r="radius(n)" fill="currentColor" stroke="#fffaf1" stroke-width="2"/>
+ <svg x="-10" y="-10" width="20" height="20" viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" v-html="shapes[types[n.type][0]]"/>
+ <text :y="radius(n)+16">{{short(n.name,21)}}</text>
+</g>
+</g>
+</svg>
+<div v-if="!visibleNodes.length" class="graph-empty">{{active.nodes.length?'No matching entities':'No entities yet'}}</div>
+<div class="graph-tools"><button class="iconbtn tonebutton" aria-label="Toggle canvas theme" title="Toggle canvas theme" @click="db.light=!db.light"><i-c :n="db.light?'Moon':'Sun'" :s="16"/></button><button aria-label="Zoom in" title="Zoom in" @click="zoom(1)"><i-c n="Plus"/></button><button aria-label="Zoom out" title="Zoom out" @click="zoom(-1)"><i-c n="Minus"/></button><button aria-label="Reset view" title="Reset view" @click="resetView"><i-c n="Scan"/></button></div>
+<div class="map-badge" v-if="page==='graph'">{{Math.round(scale*100)}}%　·　{{visibleNodes.length}} nodes　 {{plotted.length}} links</div>
+</div>

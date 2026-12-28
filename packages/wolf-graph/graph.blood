@@ -1,0 +1,40 @@
+namespace graph;
+@export("draw")
+pub fn draw(mut img: [u32], data: [u32], n: u32, off: u32) -> u32 {
+    let i: u64 = 0
+    while i < img.len {
+        img[i] = 0xff241810
+        i += 1
+    }
+    let k: u64 = n.to_u64() * 2
+    while k < data.len {
+        let a = data[k].to_u64() * 2
+        let b = data[k+1].to_u64() * 2
+        let x = (data[a] + off).to_i32()
+        let y = data[a+1].to_i32()
+        let endx = (data[b] + off).to_i32()
+        let endy = data[b+1].to_i32()
+        let dx = if x < endx { endx-x } else { x-endx }
+        let dy = if y < endy { y-endy } else { endy-y }
+        let sx: i32 = if x < endx { 1 } else { -1 }
+        let sy: i32 = if y < endy { 1 } else { -1 }
+        let err = dx+dy
+        loop {
+            img[(y*1024+x).to_u64()] = 0xffbc936c
+            if x == endx && y == endy { break }
+            let e = 2*err
+            if e >= dy { err += dy; x += sx }
+            if e <= dx { err += dx; y += sy }
+        }
+        k += 2
+    }
+    for j: u64 in 0..n.to_u64() {
+        let p = (data[j*2+1]*1024 + data[j*2] + off).to_u64()
+        for row: u64 in 0..7 {
+            for col: u64 in 0..7 {
+                img[p+row*1024+col-3075] = 0xffb9e149
+            }
+        }
+    }
+    n
+}

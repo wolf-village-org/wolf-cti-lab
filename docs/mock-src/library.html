@@ -1,0 +1,55 @@
+<section v-if="page==='matrix'" class="library">
+<div class="row flexwrap filterset">
+<label class="find"><i-c n="Search"/><input v-model="q" placeholder="Find technique or tactic…"></label>
+<div class="grow"></div><span class="sid">Enterprise ATT&amp;CK</span><span class="flag">{{live?'Reference only':'Sample mapping'}}</span>
+</div>
+<div class="tacticgrid">
+<section class="card" v-for="([k,tech],i) in tactics" :key="k">
+<div class="row tactichead"><i-c n="Layers" :s="16"/><h2>{{k}}</h2><div class="grow"></div><b class="sid">{{tech.length}}</b></div>
+<button v-for="t in tech" class="technique" :class="{mapped:!live&&node('N'+t[2])}" @click="inspect('Technique',{id:t[0],name:t[1],link:live?'':'N'+t[2],tactic:k})"><span class="row"><small class="sid">{{t[0]}}</small><span class="grow"></span><i-c n="ChevronRight" :s="14"/></span>
+<b>{{t[1]}}</b><small class="row mapnote" v-if="!live&&node('N'+t[2])"><i-c n="Link2" :s="14"/>{{node('N'+t[2]).name}}</small></button>
+</section>
+</div>
+<div class="card void" v-if="!tactics.length"><h2>該当する手法はありません</h2><button class="btn" @click="q=''">Clear search</button></div>
+</section>
+<section v-if="inLibrary" class="library">
+<div class="row flexwrap filterset"><label class="find"><i-c n="Search"/><input v-model="q" :placeholder="'Search '+title.toLowerCase()+'…'"></label>
+<span class="grow"></span><select v-model="range" class="btn" aria-label="Scope"><option>All cases</option><option v-for="c in db.cases" :value="c.id">{{c.name}}</option></select>
+<select v-if="page!=='evidence'" v-model="filter" class="btn" aria-label="Filter"><option value="All">{{page==='entities'?'All types':'All statuses'}}</option><option v-for="s in page==='entities'?Object.keys(types):page==='reports'?['Draft','Reviewed']:['Open','Supported','Rejected']">{{s}}</option></select>
+<button class="iconbtn" title="Export results" aria-label="Export results" @click="exportJSON(rows.map(r=>({case:r.c.id,...r.item})),page)"><i-c n="Download"/></button></div>
+<div :class="['recordgrid',page,{'tight':db.compact}]">
+<article class="card record" v-for="{c,item} in rows" :key="c.id+'-'+item.id">
+<button class="recbody" @click="inspect(itemName[page],item,c)">
+<div class="row reclabel">
+<span class="emblem" :style="item.type?{'--ink':types[item.type][1]}:{}"><i-c :n="item.type?types[item.type][0]:iconOf(page)" :s="19"/></span>
+<span class="caption">{{item.type||itemName[page]}}</span><span class="sid">{{item.id}}</span>
+<span class="grow"></span><span v-if="item.status" class="flag">{{item.status}}</span><i-c n="ArrowUpRight" :s="16"/>
+</div>
+<h2>{{item.name||item.title}}</h2>
+<template v-if="page==='entities'">
+<div v-if="item.aliases" class="sid">{{item.aliases}}</div>
+<p class="copy">{{item.note}}</p>
+<div class="row probability" v-if="item.score!=null"><small>Confidence</small><span class="confidence"><b :style="{width:item.score+'%'}"></b></span>{{item.score}}%</div>
+</template>
+<template v-if="page==='evidence'">
+<div class="byline row"><i-c n="BookOpen" :s="14"/>{{item.source}}</div>
+<div class="quote"><p v-for="line in item.text?.split('\n').filter(Boolean)" class="copy">{{line}}</p></div>
+<small v-if="item.provenance">{{item.provenance}}</small>
+</template>
+<template v-if="page==='hypotheses'"><p class="copy">{{item.text}}</p>
+<div class="weigh"><span v-for="[k,t,i] in [['support','Supporting','CirclePlus'],['counter','Contradicting','CircleMinus']]"><i-c :n="i" :s="17"/>{{t}}<b>{{item[k].length}}</b></span></div>
+</template>
+<template v-if="page==='reports'">
+<div class="byline row flexwrap"><i-c n="CalendarDays" :s="14"/>{{fmt(item.date,true)}}<span>·</span>{{live?c.id:profiles[item.author]?.[1]}}</div>
+<div class="document"><p class="copy" v-for="line in item.text?.split('\n').filter(Boolean).slice(0,5)">{{line}}</p></div>
+</template></button>
+<div class="footrow row"><button class="textlink" @click="openCase(c)"><i-c n="FolderOpen" :s="15"/>{{c.name}}</button><div class="grow"></div>
+<button v-if="page==='entities'" class="textlink" @click="go('graph',c);focus=item.id"><i-c n="Network" :s="15"/>Graph</button>
+<button v-else-if="page==='reports'" class="btn" @click="download(item.text,item.id+'.txt','text/plain')"><i-c n="Download" :s="15"/>TXT</button>
+
+<button v-else class="textlink" @click="inspect(itemName[page],item,c)">Details <i-c n="ChevronRight" :s="15"/></button>
+</div>
+</article>
+</div>
+<div v-if="!rows.length" class="card void"><i-c n="Search" :s="28"/><h2>該当する項目はありません</h2><button v-if="q||filter!=='All'||range!=='All cases'" class="btn" @click="filter='All';q='';range='All cases'">Clear filters</button><button v-else-if="!viewer" class="btn" @click="openForm(itemName[page])">Add {{itemName[page]}}</button></div>
+</section>

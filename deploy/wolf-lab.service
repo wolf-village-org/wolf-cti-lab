@@ -1,0 +1,28 @@
+[Unit]
+Description=WOLF CTI Lab
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wolf-cti
+Group=wolf-cti
+StateDirectory=wolf-cti
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/wolf-cti
+EnvironmentFile=/etc/wolf-cti.env
+Environment=WOLF_DB=/var/lib/wolf-cti/wolf.db
+UnsetEnvironment=WOLF_DESKTOP WOLF_TOKEN
+ExecStart=/opt/wolf-cti/wolf-lab
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

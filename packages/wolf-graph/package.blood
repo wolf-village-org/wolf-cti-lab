@@ -1,0 +1,9 @@
+Package {
+ name: "wolf-graph"
+ src: "."
+ entry: "graph.draw"
+ deps: []
+ caps: []
+ test_caps: []
+ ffi: Ffi { symbols: ["draw"] }
+}

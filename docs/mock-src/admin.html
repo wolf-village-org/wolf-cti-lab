@@ -1,0 +1,180 @@
+<div class="admin" v-if="page==='management'&&m">
+<nav class="admin-tabs" aria-label="Administration">
+<button v-for="[id,icon,name] in m.tabs" :aria-current="m.tab===id?'page':null" :class="{selected:m.tab===id}" @click="m.switchTab(id)" :disabled="m.loading"><i-c :n="icon"/>{{name}}</button>
+</nav>
+<div v-if="m.error" class="admin-notice error" role="alert">{{m.error}}</div>
+<div v-if="!m.data&&m.loading" class="card empty">Loading workspace…</div>
+<template v-if="m.data">
+
+<!--FEEDS-->
+<div class="admin-grid" v-if="m.tab==='members'">
+ <div class="col">
+ <section class="card">
+  <div class="cardtop flexwrap"><h2>Lab members <span class="ad-count">{{m.data.Members.length}}</span></h2>
+  <div class="row flexwrap"><label class="find"><i-c n="Search" :s="15"/><input v-model="m.memberQuery" placeholder="Find members…" aria-label="Find members"></label>
+  <select v-model="m.role" class="btn" aria-label="Member role filter"><option>All roles</option><option v-for="v in ['admin','analyst','viewer']" :value="v">{{m.roleName(v)}}</option></select></div></div>
+  <div class="tablewrap"><table class="ad-table ad-members"><thead><tr><th>Account</th><th>Role</th><th>Status</th><th></th></tr></thead>
+   <tbody><tr v-for="u in m.members" :key="u.ID">
+    <td><div class="row"><span class="ad-avatar" :class="u.Role">{{(u.Label||u.ID).slice(0,2).toUpperCase()}}</span>
+    <div><b>{{m.label(u.ID)}}</b> <span class="you" v-if="db.me.ID===u.ID">You</span><small>{{u.Source==='Local'?'This computer':'GitHub #'+u.ID}}{{u.Source==='Environment'?' · WOLF_USERS':''}}</small></div></div></td>
+    <td>{{m.roleName(u.Role)}}</td><td><span class="ad-status" :class="u.Status">{{m.roleName(u.Status)}}</span><small v-if="u.Online">Live session</small></td>
+    <td><button class="iconbtn" v-if="u.Source==='Lab'&&u.ID!==db.me.ID" @click="m.open('member',u)" :aria-label="'Edit '+u.ID" title="Edit member"><i-c n="Pencil" :s="16"/></button>
+    <span class="iconbtn" v-else title="Protected account"><i-c n="LockKeyhole" :s="15"/></span></td>
+   </tr></tbody></table></div>
+   <div v-if="!m.members.length" class="empty">No matching members</div>
+   <div class="ad-foot">{{m.data.Members.filter(u=>u.Status==='active').length}} active　·　{{m.pending}} pending　·　{{m.data.Members.filter(u=>u.Status==='suspended').length}} suspended</div>
+ </section>
+ <section class="card">
+  <div class="cardtop"><h2>Role permissions</h2><i-c n="ShieldCheck" :s="19"/></div>
+  <div class="tablewrap"><table class="ad-table permissions"><thead><tr><th>Permission</th><th>Admin</th><th>Analyst</th><th>Viewer</th></tr></thead>
+  <tbody><tr v-for="[action,level] in [['View & export cases',3],['Edit cases & comment',2],['Read intel & originals',3],['Import & review intel',2],['Run & schedule collectors',1],['Manage members',1],['Back up & review storage',1],['Read audit logs',1]]"><td>{{action}}</td><td v-for="i in 3"><span :aria-label="i<=level?'Allowed':'Denied'"><i-c v-if="i<=level" n="Check" :s="16"/><span v-else>—</span></span></td></tr></tbody></table></div>
+ </section>
+ </div>
+ <div class="col">
+  <section class="card access-card">
+   <div class="access-mark"><i-c :n="m.data.GitHub?'Github':'Monitor'" :s="24"/></div>
+   <div class="eyebrow">Authentication</div>
+   <h2>{{m.data.GitHub?'GitHub OAuth':m.data.Desktop?'Local access':'Local API'}}</h2>
+   <p v-if="m.data.GitHub">許可した数値IDでログインします。セッションは8時間で失効します。</p>
+   <p v-else>現在はこのPCから利用できます。GitHubの登録候補を追加しても、外部からのログインは許可されません。</p>
+   <button class="textlink" @click="m.switchTab('settings')">View settings <i-c n="ArrowRight" :s="15"/></button>
+  </section>
+  <section class="card">
+   <div class="cardtop"><h2>Member access</h2></div>
+   <ol class="ad-steps">
+    <li><b>Register</b><p>GitHubの数値IDと役割を登録します。招待メールは送信しません。</p></li>
+    <li><b>Activate</b><p>共有版のGitHub管理者が本人のIDを確認して有効化します。全ケースが閲覧対象です。</p></li>
+    <li><b>Suspend</b><p>停止するとセッションを失効させます。過去の編集履歴は残ります。</p></li>
+   </ol>
+   <div class="ad-foot"><i-c n="LockKeyhole" :s="14"/> 自分と環境設定のアカウントは保護されます。</div>
+  </section>
+ </div>
+</div>
+
+<div v-if="m.tab==='storage'" class="admin-grid">
+ <div class="col">
+  <section class="card">
+   <div class="cardtop"><h2>Storage usage</h2><span class="ad-status active">Local disk</span></div>
+   <div class="ad-usage">
+    <div class="ad-ring" :style="{background:m.chart}"><div><b>{{m.size(m.total)}}</b><small>Tracked files</small></div></div>
+    <div class="ad-legend"><div class="ad-row" v-for="[k,size,col,label] in m.parts"><span class="ad-dot" :style="{background:col}"></span><div class="grow">{{k}}<small>{{label}}</small></div><b>{{m.size(size)}}</b></div></div>
+   </div>
+   <div class="ad-foot">DB本体・WAL・共有メモリ・管理画面から作成したバックアップと復元用コピーのファイルサイズです。</div>
+  </section>
+  <section class="card"><div class="cardtop"><h2>Research data</h2><span class="flag">Payload only</span></div>
+   <div class="pad ad-lines">
+    <div class="ad-row" v-for="[label,key,bytes] in [['Current cases','Cases','CurrentBytes'],['Past revisions','Past','HistoryBytes'],['Comments','Comments','CommentBytes'],['Intel documents · all versions','Documents','DocumentBytes'],['Articles & drafts','Articles','ArticleBytes'],['PDF originals','Files','FileBytes']]"><span class="grow">{{label}} <span class="ad-count">{{m.data.Storage[key]}}</span></span><b>{{m.size(m.data.Storage[bytes])}}</b></div>
+   </div><div class="ad-foot">本文の合計です。旧版には変更時点のケース全文が含まれます。</div>
+  </section>
+ </div>
+ <div class="col">
+  <section class="card"><div class="cardtop"><h2>Database</h2><i-c n="Database"/></div>
+   <div class="pad ad-lines">
+    <div class="ad-row">Engine <b>SQLite</b></div><div class="ad-row">Journal <b>WAL</b></div>
+    <div class="ad-row">Logical size <b>{{m.size(m.data.Storage.Logical)}}</b></div>
+    <div class="ad-row">Reusable space <b>{{m.size(m.data.Storage.FreePages)}}</b></div>
+    <p>論理サイズには未使用のページも含まれます。未反映の更新はWALに残るため、DBファイル単体のサイズと異なる場合があります。</p>
+   </div></section>
+  <section class="card"><div class="cardtop"><h2>Maintenance</h2></div>
+   <button class="log" @click="m.switchTab('retention')"><i-c n="CalendarClock"/><span class="grow">Review queue<small>{{m.reviewCount}} items due</small></span><i-c n="ChevronRight"/></button>
+   <button class="log" @click="m.switchTab('backups')"><i-c n="ArchiveRestore"/><span class="grow">Backup & Restore<small>{{m.data.Backups.length}} snapshots</small></span><i-c n="ChevronRight"/></button>
+   <button class="log" @click="go('data')"><i-c n="Download"/><span class="grow">Case exports<small>Latest JSON</small></span><i-c n="ChevronRight"/></button>
+  </section>
+ </div>
+</div>
+
+<div class="admin-grid" v-if="m.tab==='retention'">
+ <form class="card" @submit.prevent="m.save">
+  <div class="cardtop flexwrap"><h2>Retention policies</h2><span class="flag">Review only</span></div>
+  <div v-for="[k,name,icon,total,due] in m.intervals" class="policy-row">
+   <span class="ad-tile"><i-c :n="icon" :s="19"/></span><div class="grow"><b>{{name}}</b><small>{{total}} records · {{due}} due</small></div>
+   <label><input required type="number" min="0" max="3650" step="1" :aria-label="name+' days'" v-model.number="m.policy[k]"> days</label>
+  </div>
+  <div class="ad-foot">作成から見直しまでの日数を指定します。0 は期限なしです。件数は保存済みの設定で集計します。</div>
+  <div class="cardtop ad-bottom"><button type="button" class="btn" :disabled="!m.changed||m.loading" @click="m.resetPolicy()">Reset</button><button class="btn primary" :disabled="!m.changed||m.loading" type="submit"><i-c n="Save"/>Save policy</button></div>
+ </form>
+ <section class="card access-card"><div class="access-mark"><i-c n="CalendarClock" :s="23"/></div><div class="eyebrow">Review queue</div><h2>{{m.reviewCount}} items due</h2>
+  <p>期限を過ぎた記録は確認対象に数えます。最新版のケースは対象外です。データは自動削除されません。</p>
+  <button class="textlink" @click="m.switchTab('backups')">Review snapshots <i-c n="ArrowRight"/></button>
+ </section>
+</div>
+
+<template v-if="m.tab==='backups'">
+ <div class="ad-result" role="status" v-if="m.output"><i-c n="CircleCheck"/><div class="grow"><b>{{m.output.action==='restore'?'Restore copy ready':m.output.action==='verify'?'Integrity check passed':'Backup created'}}</b>
+  <small>{{m.output.Folder}}/{{m.output.Name}}</small>
+  <p v-if="m.output.action==='restore'">復元用の別ファイルを作成しました。稼働中のDBは変更していません。</p></div>
+  <button class="iconbtn" aria-label="Dismiss" @click="m.output=null"><i-c n="X"/></button></div>
+ <div class="admin-grid">
+  <section class="card">
+   <div class="cardtop"><h2>Snapshots <span class="ad-count">{{m.data.Backups.length}}</span></h2><span class="flag">{{m.size(m.archiveSize)}}</span></div>
+   <div v-if="!m.data.Backups.length" class="ad-empty">
+    <div class="access-mark"><i-c n="Archive" :s="26"/></div>
+    <h2>No snapshots yet</h2><p>ケース、履歴、コメント、管理設定をまとめて保存できます。</p>
+    <button class="btn" @click="m.open('create')"><i-c n="Plus"/>Create first backup</button>
+   </div>
+   <div v-for="f in m.data.Backups" :key="f.Name" class="snapshot-row">
+    <div class="row"><i-c n="FileArchive" :s="21"/><span class="grow"><b>{{f.Kind==='restore'?'Restore copy':'Backup'}} · {{m.time(f.Created)}}</b><small>{{f.Name}}</small></span>
+    <span class="flag" v-if="m.due(f)">Review</span><b>{{m.size(f.Bytes)}}</b></div>
+    <div class="row flexwrap"><button class="btn" @click="m.open('verify',f)"><i-c n="ShieldCheck"/>Verify</button><button class="btn" @click="m.open('download',f)"><i-c n="Download"/>Download</button><button class="btn" @click="m.open('restore',f)"><i-c n="ArchiveRestore"/>Restore copy</button></div>
+   </div>
+   <div class="ad-foot">管理画面で作成したファイルのみ表示します。同じディスクに保存されるため、重要なコピーは別の場所にも保管してください。</div>
+  </section>
+  <section class="card"><div class="cardtop"><h2>Restore safely</h2></div>
+   <ol class="ad-steps"><li><b>Verify</b><p>対象のSQLiteファイルの整合性を検査します。</p></li>
+   <li><b>Restore copy</b><p>検査したデータを別名で保存します。現在のDBは稼働を続けます。</p></li>
+   <li><b>Switch database</b><p>編集を止めてサーバーを停止し、復元用コピーを指定して再起動します。メンバー権限も当時の状態に戻るため、共有前に確認してください。</p></li></ol>
+   <div class="ad-foot">{{m.data.Desktop?'Windowsでは start.ps1 の -Database にコピーのパスを指定します。':'WOLF_DB にコピーのパスを指定します。'}}</div>
+  </section>
+ </div>
+</template>
+
+<section class="card" v-if="m.tab==='audit'">
+ <div class="cardtop flexwrap"><h2>Audit logs <span class="ad-count">{{m.records.length}}</span></h2>
+ <div class="row flexwrap"><label class="find"><i-c n="Search"/><input aria-label="Search audit logs" placeholder="Search logs…" v-model="m.query"></label>
+ <select class="btn" aria-label="Event category" v-model="m.category"><option>All events</option><option v-for="k in ['case','comment','member','backup','policy','intel']" :value="k">{{m.roleName(k)}}</option></select></div></div>
+ <div class="tablewrap"><table class="ad-table"><thead><tr><th>Time · Local</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+ <tbody><tr v-for="e in m.records.slice(m.offset,m.offset+15)"><td class="ad-date">{{m.time(e.At)}}</td><td>{{m.label(e.Actor)}}<small>{{e.Actor}}</small></td><td><span class="flag">{{e.Action}}</span></td><td class="code">{{e.Target}}</td><td>{{e.Detail}}</td></tr></tbody></table></div>
+ <div class="empty" v-if="!m.records.length">No matching events</div>
+ <div class="ad-foot flexwrap">ケース更新・コメント追加・管理操作の直近500件を対象にしています。<span class="grow"></span>
+ <button class="iconbtn" aria-label="Previous events" :disabled="!m.offset" @click="m.offset-=15"><i-c n="ChevronLeft"/></button>{{1+m.offset/15}} / {{Math.max(1,Math.ceil(m.records.length/15))}}<button class="iconbtn" aria-label="Next events" :disabled="m.offset+15>=m.records.length" @click="m.offset+=15"><i-c n="ChevronRight"/></button></div>
+</section>
+
+<div class="admin-grid" v-if="m.tab==='settings'">
+ <section class="card"><div class="cardtop"><h2>Display preferences</h2><span class="flag">This browser</span></div>
+ <!--CANVAS-->
+ <button v-for="[key,label,icon] in [['showGrid','Canvas grid','Grid3X3'],['showLabels','Relationship labels','Tags'],['compact','Compact tables','Table2']]" class="log" role="switch" :aria-checked="db[key]" @click="togglePref(key)"><i-c :n="icon"/><span class="grow">{{label}}</span><span :class="['switch',{enabled:db[key]}]"></span></button>
+ <div class="ad-foot">{{storageOk?'表示設定はこのブラウザに保存します。':'ブラウザに保存できません。今回のみ有効です。'}}</div></section>
+ <section class="card"><div class="cardtop"><h2>Access settings</h2><i-c n="LockKeyhole"/></div><div class="pad ad-lines">
+ <div class="ad-row">Signed in as <b>{{m.label(db.me.ID)}}</b></div><div class="ad-row">Role <b>Admin</b></div><div class="ad-row">GitHub OAuth <b>{{m.data.GitHub?'Enabled':'Not configured'}}</b></div>
+ <div class="ad-row">Desktop mode <b>{{m.data.Desktop?'Enabled':'Off'}}</b></div>
+ <p>認証方式と環境変数で指定したメンバーはサーバー側で設定します。秘密情報は表示しません。</p>
+ <button class="btn" v-if="db.me.ID!=='local'" @click="signOut">Sign out</button></div></section>
+</div>
+</template>
+
+<dialog id="adminDialog" v-if="m.dialog" class="dialog" @cancel.prevent="m.close" aria-labelledby="adminTitle">
+ <form @submit.prevent="m.save">
+ <div class="cardtop"><h2 id="adminTitle">{{m.dialog==='member'?(m.form.Version?'Edit member':'Add member'):({create:'Create backup',restore:'Create restore copy',verify:'Verify snapshot',download:'Download snapshot'})[m.dialog]}}</h2><button type="button" class="iconbtn" :disabled="m.loading" @click="m.close" aria-label="Close dialog"><i-c n="X"/></button></div>
+ <div class="formbody">
+ <template v-if="m.dialog==='member'">
+  <label>GitHub numeric ID<input v-model.trim="m.form.ID" :disabled="!!m.form.Version" required pattern="[1-9][0-9]{0,18}" inputmode="numeric" placeholder="12345678"></label>
+  <label>Display name<input v-model.trim="m.form.Label" maxlength="50" placeholder="Optional"></label>
+  <div class="two">
+   <label>Role<select aria-label="Member role" v-model="m.form.Role"><option value="viewer">Viewer</option><option value="analyst">Analyst</option><option value="admin">Admin</option></select></label>
+   <label>Status<select aria-label="Member status" v-model="m.form.Status" :disabled="!m.form.Version"><option value="pending">Pending</option><option value="active" v-if="m.data.GitHub&&db.me.ID!=='local'">Active</option><option value="suspended">Suspended</option></select></label>
+  </div>
+  <div class="ad-note" v-if="!m.form.Version">候補として登録します。GitHubへの問い合わせや招待メールの送信は行いません。有効化は共有版から行えます。</div>
+  <div class="ad-note" v-else-if="m.form.Status==='active'">本人の数値IDを確認してください。有効化すると全ケースにアクセスできます。変更後は再ログインが必要です。</div>
+  <div class="ad-note" v-else>この状態のアカウントはログインできません。保存すると既存セッションは失効します。</div>
+ </template>
+ <template v-else>
+  <div class="code" v-if="m.form.Name">{{m.form.Name}}</div>
+  <div class="ad-note">{{({create:'現在のDB全体をサーバー上の別ファイルに保存し、整合性を検査します。ファイルは暗号化されません。',verify:'SQLite の整合性とケース用テーブルの存在を確認します。',restore:'整合性を確認し、復元用の別ファイルを作成します。稼働中のDBは上書きしません。',download:'全ケース・履歴・管理設定を含む暗号化されていないDBを、この端末にダウンロードします。'})[m.dialog]}}</div>
+ </template>
+ <div class="error" v-if="m.dialogError" role="alert">{{m.dialogError}}</div>
+ </div>
+ <div class="cardtop ad-bottom"><button type="button" class="btn" :disabled="m.loading" @click="m.close">Cancel</button>
+ <button type="submit" class="btn primary" :disabled="m.loading">{{m.loading?'Working…':m.dialog==='member'?(m.form.Version?'Save changes':'Add as pending'):({create:'Create backup',restore:'Create copy',verify:'Verify',download:'Download'})[m.dialog]}}</button></div>
+ </form>
+</dialog>
+</div>

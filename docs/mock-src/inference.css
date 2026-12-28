@@ -1,0 +1,86 @@
+.ixmeta{margin-top:6px;font-size:12px;color:var(--muted)}
+.ixgrid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(355px,1fr);gap:var(--gap);align-items:start}
+.ixgrid>*{min-width:0}
+.ixcontrols,.proposal{display:flex;gap:14px;padding:15px var(--g)}
+.ixcontrols label,.proposal label{flex:1;min-width:0;display:grid;gap:5px}
+.ixcontrols select,.ixrule select,.ixselect,.proposal input{width:100%;text-overflow:ellipsis;background:#fffefa;color:var(--ink);padding:7px 10px}
+.ixcanvas{padding:16px}
+.ixbar{gap:5px}
+.ixcanvas:not(.day) .pills{border-color:#554942;background:#211c19d9}
+.ixcanvas:not(.day) .pills button{color:#decdc1}
+.ixcanvas:not(.day) .pills button[aria-pressed=true]{background:#483c36;color:#fff6ed}
+.ixcanvas:not(.day) .iconbtn{color:#eacbad}
+.ixcanvas:not(.day) .iconbtn:hover{background:#443730}
+.ixpairs{display:grid;gap:9px}
+.ixheads{display:grid;grid-template-columns:1fr 1fr;padding:14px 14px 0;gap:40px;font-size:12px;opacity:.8}
+.ixpair{padding:13px 16px;display:block;width:100%;border-radius:10px;background:#ffffff08;border:1px solid var(--fline);overflow-wrap:anywhere}
+.ixpair:hover,.ixpair[aria-pressed=true],.ixdiamond button[aria-pressed=true]{border-color:var(--role)!important;background:color-mix(in srgb,var(--role) 7%,#302925)}
+.day .ixpair{background:#fffefa}
+.day .ixpair[aria-pressed=true],.day .ixdiamond button[aria-pressed=true]{background:color-mix(in srgb,var(--role) 6%,#fffefa)}
+.ixrow{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:11px;margin-top:6px}
+.ixrow b{display:block;font-weight:565;font-size:14px}
+.ixrow small{font-size:11px;color:inherit;opacity:.74;margin-top:3px}
+.ixrow>.ico{color:var(--role)}
+.ixdiamond.darkfield{background:transparent;min-height:412px}
+.ixdiamond .axis.ax0{top:16%}.ixdiamond .axis.ax3{top:84%}
+.ixdiamond .axis b{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ixside h2{margin-bottom:16px}
+.ixside h2 small{font-weight:500;font-size:11px;letter-spacing:0;background:#f4f1ed;padding:5px 8px;border-radius:5px}
+.ixmodes{display:flex;gap:2px;width:100%}
+.ixmodes button{flex:auto;padding:9px 5px;font-size:12px}
+.ixselect{margin-top:10px}
+.ixquestion{font-size:14px;font-weight:620;line-height:1.7;margin:18px 0 10px}
+.ixanswer{color:#765119;border-radius:10px;padding:16px;background:#fbf4e6;border:1px solid #ead9b6;min-height:92px}
+.ixanswer.necessary{color:#136956;background:#e8f4ed;border-color:#c7e5d7}
+.ixanswer.refuted,.ixanswer.inconsistent{color:#933f2b;background:#f9ede8;border-color:#edcbbf}
+.ixanswer strong{display:flex;align-items:center;gap:9px;font-size:28px;font-weight:640;letter-spacing:-.04em;line-height:1.2}
+.ixanswer p,.ixmethod p,.ixhint,.ixwitness{font-size:12.5px;line-height:1.75;margin-top:8px}
+.ixsection{border-top:1px solid var(--line)}
+.ixswitch,.ixsource,.ixstate{width:100%;padding:12px 0;border-top:1px solid var(--line);font-size:13px;min-height:48px;overflow-wrap:anywhere}
+.ixsource button:first-child{overflow-wrap:anywhere;line-height:1.55}
+.ixsource button:first-child:hover{color:var(--red)}
+.ixsource small{font-size:11px;font-weight:560;margin-bottom:3px;color:#926047}
+.ixinclude{display:grid;align-content:center;flex:none;min-height:36px;min-width:36px}
+.ixside .switch{display:inline-block;flex:none}
+.ixside .switch.enabled{background:#22785e}
+.ixmethod{padding:15px 0 0;border-top:1px solid var(--line);color:#655b53}
+.ixmethod summary{cursor:pointer;font-size:12px;font-weight:560}
+.ixrule{margin:12px 0}
+.ixstate .btn,.ixrule button{flex:none}
+.ixwitness{padding:13px;background:#f6f4ef;border-radius:8px;margin-top:16px}
+.proposal{padding:12px 0 0;font-size:12px;color:#685e55}
+.proposal input{border:1px solid var(--line);border-radius:6px}
+@media(max-width:1120px){
+ .ixgrid{grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr)}
+ .ixbar .pills button{padding:8px}
+ .ixmodes button{font-size:11px}
+ .ixcanvas{padding:11px}
+}
+@media(max-width:980px){
+ .ixgrid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .ixleft,.ixpanel{display:contents}
+ .ixcontrols{grid-row:1;padding:0}
+ .ixside{grid-row:2}
+ .ixcanvas{border-radius:14px}
+ .ixpanel>.footrow{border-radius:0 0 14px 14px;margin-top:-12px;border:1px solid var(--line)}
+ .ixcanvas{border-bottom-left-radius:0;border-bottom-right-radius:0}
+}
+@media(max-width:620px){
+ .ixcontrols{padding:12px;gap:8px}
+ .ixcontrols label{font-size:11px}
+ .ixcontrols select{padding-inline:6px!important}
+ .ixbar .pills button{font-size:11px;padding:8px 6px;gap:4px}
+ .ixpair{padding:11px}
+ .ixrow b{font-size:12px}
+ .ixbar .iconbtn{width:27px}
+ .ixrow,.ixheads{gap:6px}
+ .ixheads{column-gap:32px}
+ .ixdiamond{margin-inline:-9px}
+ .ixdiamond .axis.ax1{left:81%}.ixdiamond .axis.ax2{left:19%}
+ .ixside h2{margin-bottom:12px}
+ .ixanswer{padding:12px;min-height:83px}
+ .ixmodes button{min-height:35px}
+ .ixrule select{min-width:0}
+}
+@media(max-width:360px){.ixbar .pills .ico{display:none}}
+@media(prefers-reduced-motion:reduce){#shell *,#shell *:before,#shell *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
